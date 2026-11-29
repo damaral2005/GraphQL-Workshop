@@ -1,0 +1,55 @@
+{
+  "name": "graphql-workshop",
+  "version": "1.0.0",
+  "description": "API GraphQL (Node.js + TypeScript) para gestión de usuarios, proyectos, tareas y comentarios con JWT y roles",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "codegen": "graphql-codegen --config codegen.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "seed": "tsx src/database/seed.ts",
+    "seed:prod": "node dist/database/seed.js",
+    "test": "vitest run",
+    "postman": "tsx scripts/build-postman.ts",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:test:up": "docker compose up -d --wait postgres-test"
+  },
+  "dependencies": {
+    "@apollo/server": "^5.5.2",
+    "@as-integrations/express5": "^1.1.2",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dataloader": "^2.2.3",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "graphql": "^16.15.0",
+    "graphql-depth-limit": "^1.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.1.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@graphql-codegen/cli": "^8.0.0",
+    "@graphql-codegen/typescript": "^7.0.1",
+    "@graphql-codegen/typescript-resolvers": "^7.0.1",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/graphql-depth-limit": "^1.1.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.19.4",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

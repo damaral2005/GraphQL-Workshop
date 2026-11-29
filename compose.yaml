@@ -1,0 +1,37 @@
+name: graphql-workshop
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-graphql_workshop}
+      POSTGRES_USER: ${DB_USER:-workshop}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-workshop_local_only}
+    ports:
+      - '127.0.0.1:${DB_PORT:-5435}:5432'
+    volumes:
+      - workshop_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: workshop_test
+      POSTGRES_USER: workshop_test
+      POSTGRES_PASSWORD: workshop_test_local
+    ports:
+      - '127.0.0.1:5436:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  workshop_data:
