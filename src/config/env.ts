@@ -26,6 +26,11 @@ const envSchema = z.object({
   SEED_ADMIN_NAME: z.string().default('Super Admin'),
   SEED_ADMIN_EMAIL: z.email().default('admin@workshop.dev'),
   SEED_ADMIN_PASSWORD: z.string().min(8).default('Admin123*'),
+  /** Si es true, carga datos de demostración al arrancar (idempotente). */
+  SEED_DEMO_DATA: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   CORS_ORIGIN: z.string().default('*'),
 });
 

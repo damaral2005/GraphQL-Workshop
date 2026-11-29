@@ -1,13 +1,14 @@
 import 'reflect-metadata';
 import { env } from './config/env';
 import { AppDataSource } from './database/data-source';
-import { ensureSuperAdmin } from './database/seed';
+import { ensureSuperAdmin, seedDemoData } from './database/seed';
 import { createApp } from './app';
 
 /** Punto de entrada: conecta la BD, asegura el SUPERADMIN y levanta HTTP. */
 async function main(): Promise<void> {
   await AppDataSource.initialize();
   await ensureSuperAdmin(AppDataSource);
+  if (env.SEED_DEMO_DATA) await seedDemoData(AppDataSource);
 
   const { app, server } = await createApp(AppDataSource);
   const http = app.listen(env.PORT, () => {
