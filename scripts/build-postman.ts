@@ -1,0 +1,290 @@
+/**
+ * Genera la colección de Postman (postman/GraphQL-Workshop.postman_collection.json)
+ * a partir de operations/operations.graphql. Cada request contiene solo la
+ * operación y los fragments que necesita (graphql.separateOperations), así el
+ * archivo de operaciones es la única fuente de verdad.
+ *
+ * Uso: npm run postman
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parse, print, separateOperations } from 'graphql';
+
+const root = join(__dirname, '..');
+const ops = separateOperations(parse(readFileSync(join(root, 'operations', 'operations.graphql'), 'utf8')));
+
+type TokenVar = 'adminToken' | 'token' | 'luisToken' | null;
+
+interface Step {
+  /** Nombre visible en Postman. */
+  name: string;
+  /** Operación del archivo operations.graphql (o consulta literal en `query`). */
+  operation?: string;
+  query?: string;
+  variables?: Record<string, unknown>;
+  auth: TokenVar;
+  /** Código de error esperado; si no se indica, se espera éxito. */
+  expectError?: string;
+  /** Guarda un valor de la respuesta en una variable de colección: [variable, ruta en data]. */
+  save?: [string, string][];
+  description?: string;
+}
+
+const steps: Record<string, Step[]> = {
+  '1. Autenticación': [
+    {
+      name: 'Login SUPERADMIN',
+      operation: 'Login',
+      variables: { input: { email: '{{adminEmail}}', password: '{{adminPassword}}' } },
+      auth: null,
+      save: [['adminToken', 'login.token']],
+      description: 'Inicia sesión con el SUPERADMIN inicial (variables SEED_ADMIN_*).',
+    },
+    {
+      name: 'Register (usuario REGULAR)',
+      operation: 'Register',
+      variables: { input: { name: 'Usuario Postman', email: 'postman-{{$timestamp}}@workshop.dev', password: 'Postman123' } },
+      auth: null,
+      save: [
+        ['token', 'register.token'],
+        ['myUserId', 'register.user.id'],
+      ],
+      description: 'Registro público: siempre crea un usuario REGULAR y devuelve su JWT.',
+    },
+    {
+      name: 'Login usuario demo (Luis)',
+      operation: 'Login',
+      variables: { input: { email: 'luis@workshop.dev', password: 'Demo1234*' } },
+      auth: null,
+      save: [
+        ['luisToken', 'login.token'],
+        ['luisId', 'login.user.id'],
+      ],
+      description: 'Requiere haber ejecutado `npm run seed` (datos de demostración).',
+    },
+    { name: 'Me', operation: 'Me', auth: 'token' },
+  ],
+  '2. Usuarios': [
+    { name: 'Listar usuarios', operation: 'Users', variables: { pagination: { limit: 10, offset: 0 } }, auth: 'token' },
+    { name: 'Buscar usuarios por rol', operation: 'Users', variables: { filter: { role: 'SUPERADMIN' } }, auth: 'token' },
+    { name: 'Obtener usuario', operation: 'User', variables: { id: '{{luisId}}' }, auth: 'token' },
+    {
+      name: 'Crear usuario (SUPERADMIN)',
+      operation: 'CreateUser',
+      variables: { input: { name: 'Creado por admin', email: 'admin-made-{{$timestamp}}@workshop.dev', password: 'Created123', role: 'REGULAR' } },
+      auth: 'adminToken',
+      save: [['userId', 'createUser.id']],
+    },
+    {
+      name: 'Actualizar usuario (SUPERADMIN)',
+      operation: 'UpdateUser',
+      variables: { id: '{{userId}}', input: { name: 'Nombre actualizado' } },
+      auth: 'adminToken',
+    },
+    {
+      name: 'Proyectos y tareas de un usuario (SUPERADMIN)',
+      operation: 'UserWithWork',
+      variables: { id: '{{luisId}}' },
+      auth: 'adminToken',
+    },
+    {
+      name: 'Eliminar usuario (SUPERADMIN)',
+      operation: 'DeleteUser',
+      variables: { id: '{{userId}}' },
+      auth: 'adminToken',
+    },
+  ],
+  '3. Proyectos': [
+    {
+      name: 'Crear proyecto',
+      operation: 'CreateProject',
+      variables: { input: { name: 'Proyecto desde Postman', description: 'Creado para revisar el CRUD', status: 'ACTIVE' } },
+      auth: 'token',
+      save: [['projectId', 'createProject.id']],
+    },
+    {
+      name: 'Listar mis proyectos',
+      operation: 'Projects',
+      variables: { filter: { status: 'ACTIVE' }, pagination: { limit: 20 } },
+      auth: 'token',
+    },
+    { name: 'Listar todos los proyectos (SUPERADMIN)', operation: 'Projects', auth: 'adminToken' },
+    { name: 'Obtener proyecto con tareas', operation: 'Project', variables: { id: '{{projectId}}' }, auth: 'token' },
+    {
+      name: 'Actualizar proyecto',
+      operation: 'UpdateProject',
+      variables: { id: '{{projectId}}', input: { description: 'Descripción actualizada', status: 'COMPLETED' } },
+      auth: 'token',
+    },
+  ],
+  '4. Tareas': [
+    {
+      name: 'Crear tarea asignada a Luis',
+      operation: 'CreateTask',
+      variables: {
+        input: {
+          projectId: '{{projectId}}',
+          title: 'Tarea desde Postman',
+          description: 'Revisar la API',
+          priority: 'HIGH',
+          dueDate: '2026-12-15T17:00:00.000Z',
+          assigneeId: '{{luisId}}',
+        },
+      },
+      auth: 'token',
+      save: [['taskId', 'createTask.id']],
+    },
+    { name: 'Tareas del proyecto', operation: 'Tasks', variables: { projectId: '{{projectId}}' }, auth: 'token' },
+    { name: 'Detalle de tarea', operation: 'Task', variables: { id: '{{taskId}}' }, auth: 'token' },
+    { name: 'Mis tareas asignadas (Luis)', operation: 'MyTasks', auth: 'luisToken' },
+    {
+      name: 'Asignado cambia el estado (Luis)',
+      operation: 'UpdateTask',
+      variables: { id: '{{taskId}}', input: { status: 'IN_PROGRESS' } },
+      auth: 'luisToken',
+    },
+    {
+      name: 'Actualizar tarea (dueño)',
+      operation: 'UpdateTask',
+      variables: { id: '{{taskId}}', input: { priority: 'MEDIUM', title: 'Tarea revisada' } },
+      auth: 'token',
+    },
+  ],
+  '5. Comentarios': [
+    {
+      name: 'Comentar tarea (Luis)',
+      operation: 'CreateComment',
+      variables: { input: { taskId: '{{taskId}}', content: 'Ya empecé con esta tarea' } },
+      auth: 'luisToken',
+      save: [['commentId', 'createComment.id']],
+    },
+    { name: 'Listar comentarios', operation: 'Comments', variables: { taskId: '{{taskId}}' }, auth: 'token' },
+    {
+      name: 'Editar comentario (autor)',
+      operation: 'UpdateComment',
+      variables: { id: '{{commentId}}', input: { content: 'Avance: 50%' } },
+      auth: 'luisToken',
+    },
+    { name: 'Eliminar comentario', operation: 'DeleteComment', variables: { id: '{{commentId}}' }, auth: 'luisToken' },
+  ],
+  '6. Manejo de errores y autorización': [
+    { name: 'Sin token → UNAUTHENTICATED', operation: 'Me', auth: null, expectError: 'UNAUTHENTICATED' },
+    {
+      name: 'Credenciales inválidas → UNAUTHENTICATED',
+      operation: 'Login',
+      variables: { input: { email: '{{adminEmail}}', password: 'Incorrecta1' } },
+      auth: null,
+      expectError: 'UNAUTHENTICATED',
+    },
+    {
+      name: 'REGULAR crea usuario → FORBIDDEN',
+      operation: 'CreateUser',
+      variables: { input: { name: 'No permitido', email: 'nope@workshop.dev', password: 'Nope12345' } },
+      auth: 'token',
+      expectError: 'FORBIDDEN',
+    },
+    {
+      name: 'Proyecto ajeno → FORBIDDEN',
+      operation: 'UpdateProject',
+      variables: { id: '{{projectId}}', input: { name: 'Intento de Luis' } },
+      auth: 'luisToken',
+      expectError: 'FORBIDDEN',
+    },
+    {
+      name: 'Entrada inválida → BAD_USER_INPUT',
+      operation: 'Register',
+      variables: { input: { name: 'X', email: 'correo-malo', password: '123' } },
+      auth: null,
+      expectError: 'BAD_USER_INPUT',
+    },
+    {
+      name: 'Id inexistente → NOT_FOUND',
+      operation: 'Project',
+      variables: { id: '00000000-0000-4000-8000-000000000000' },
+      auth: 'token',
+      expectError: 'NOT_FOUND',
+    },
+    {
+      name: 'Campo inexistente → GRAPHQL_VALIDATION_FAILED',
+      query: '{ me { id passwordHash } }',
+      auth: 'token',
+      expectError: 'GRAPHQL_VALIDATION_FAILED',
+    },
+  ],
+  '7. Limpieza': [
+    { name: 'Eliminar tarea', operation: 'DeleteTask', variables: { id: '{{taskId}}' }, auth: 'token' },
+    { name: 'Eliminar proyecto', operation: 'DeleteProject', variables: { id: '{{projectId}}' }, auth: 'token' },
+  ],
+};
+
+function testScript(step: Step): string[] {
+  const lines = ['const body = pm.response.json();'];
+  if (step.expectError) {
+    lines.push(
+      `pm.test('Devuelve error ${step.expectError}', () => {`,
+      '  pm.expect(body.errors, JSON.stringify(body)).to.be.an("array").that.is.not.empty;',
+      `  pm.expect(body.errors[0].extensions.code).to.eql('${step.expectError}');`,
+      '});',
+    );
+  } else {
+    lines.push(
+      "pm.test('Respuesta sin errores', () => {",
+      '  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;',
+      '  pm.expect(body.data).to.be.an("object");',
+      '});',
+    );
+  }
+  for (const [variable, path] of step.save ?? []) {
+    lines.push(
+      `const ${variable}Value = '${path}'.split('.').reduce((o, k) => (o ? o[k] : undefined), body.data);`,
+      `if (${variable}Value) pm.collectionVariables.set('${variable}', ${variable}Value);`,
+    );
+  }
+  return lines;
+}
+
+function buildItem(step: Step) {
+  const query = step.query ?? (step.operation && ops[step.operation] ? print(ops[step.operation]!) : undefined);
+  if (!query) throw new Error(`Operación no encontrada: ${step.operation}`);
+  const headers = [{ key: 'Content-Type', value: 'application/json' }];
+  if (step.auth) headers.push({ key: 'Authorization', value: `Bearer {{${step.auth}}}` });
+
+  return {
+    name: step.name,
+    event: [{ listen: 'test', script: { type: 'text/javascript', exec: testScript(step) } }],
+    request: {
+      method: 'POST',
+      header: headers,
+      body: {
+        mode: 'graphql',
+        graphql: { query, variables: JSON.stringify(step.variables ?? {}, null, 2) },
+      },
+      url: { raw: '{{baseUrl}}/graphql', host: ['{{baseUrl}}'], path: ['graphql'] },
+      description: step.description ?? `Operación \`${step.operation ?? 'consulta literal'}\` de operations/operations.graphql.`,
+    },
+  };
+}
+
+const collection = {
+  info: {
+    name: 'GraphQL Workshop — Usuarios, Proyectos, Tareas y Comentarios',
+    description:
+      'Colección generada desde operations/operations.graphql (npm run postman). Ejecutar en orden con el Collection Runner. ' +
+      'Cambie `baseUrl` para apuntar al despliegue en la nube. Requiere `npm run seed` para el usuario demo Luis.',
+    schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+  },
+  item: Object.entries(steps).map(([folder, items]) => ({ name: folder, item: items.map(buildItem) })),
+  variable: [
+    { key: 'baseUrl', value: 'http://localhost:4000' },
+    { key: 'adminEmail', value: 'admin@workshop.dev' },
+    { key: 'adminPassword', value: 'Admin123*' },
+    ...['adminToken', 'token', 'luisToken', 'luisId', 'myUserId', 'userId', 'projectId', 'taskId', 'commentId'].map(
+      (key) => ({ key, value: '' }),
+    ),
+  ],
+};
+
+mkdirSync(join(root, 'postman'), { recursive: true });
+const out = join(root, 'postman', 'GraphQL-Workshop.postman_collection.json');
+writeFileSync(out, `${JSON.stringify(collection, null, 2)}\n`);
+console.log(`Colección generada: ${out} (${Object.values(steps).flat().length} requests)`);
