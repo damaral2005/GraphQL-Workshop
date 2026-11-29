@@ -1,0 +1,260 @@
+# =====================================================================
+# Operaciones de ejemplo de la API GraphQL del taller.
+#
+# Este archivo sirve para revisar todas las funcionalidades: cada operación
+# tiene nombre y reutiliza FRAGMENTS para no repetir selecciones de campos.
+# - La colección de Postman (postman/) se genera a partir de este archivo
+#   con `npm run postman` (cada request incluye solo los fragments que usa).
+# - Las pruebas de integración (tests/) ejecutan estas mismas operaciones.
+# =====================================================================
+
+# ---------------------------- FRAGMENTS ------------------------------
+
+fragment UserBasic on User {
+  id
+  name
+  email
+  role
+}
+
+fragment UserDetail on User {
+  ...UserBasic
+  createdAt
+  updatedAt
+}
+
+fragment Timestamps on Project {
+  createdAt
+  updatedAt
+}
+
+fragment ProjectSummary on Project {
+  id
+  name
+  description
+  status
+  taskCount
+  owner {
+    ...UserBasic
+  }
+  ...Timestamps
+}
+
+fragment TaskSummary on Task {
+  id
+  title
+  description
+  status
+  priority
+  dueDate
+  assignee {
+    ...UserBasic
+  }
+}
+
+fragment CommentDetail on Comment {
+  id
+  content
+  createdAt
+  updatedAt
+  author {
+    ...UserBasic
+  }
+}
+
+fragment TaskDetail on Task {
+  ...TaskSummary
+  project {
+    id
+    name
+  }
+  comments {
+    ...CommentDetail
+  }
+}
+
+fragment ProjectDetail on Project {
+  ...ProjectSummary
+  tasks {
+    ...TaskSummary
+  }
+}
+
+fragment AuthResult on AuthPayload {
+  token
+  expiresIn
+  user {
+    ...UserDetail
+  }
+}
+
+fragment DeleteResult on DeletePayload {
+  id
+  success
+  message
+}
+
+# -------------------------- AUTENTICACIÓN ----------------------------
+
+mutation Register($input: RegisterInput!) {
+  register(input: $input) {
+    ...AuthResult
+  }
+}
+
+mutation Login($input: LoginInput!) {
+  login(input: $input) {
+    ...AuthResult
+  }
+}
+
+query Me {
+  me {
+    ...UserDetail
+  }
+}
+
+# ----------------------------- USUARIOS ------------------------------
+
+query Users($filter: UserFilter, $pagination: PaginationInput) {
+  users(filter: $filter, pagination: $pagination) {
+    ...UserDetail
+  }
+}
+
+query User($id: ID!) {
+  user(id: $id) {
+    ...UserDetail
+  }
+}
+
+# Proyectos y tareas asignadas de un usuario (solo el propio usuario o SUPERADMIN).
+query UserWithWork($id: ID!) {
+  user(id: $id) {
+    ...UserDetail
+    projects {
+      ...ProjectSummary
+    }
+    assignedTasks {
+      ...TaskSummary
+    }
+  }
+}
+
+mutation CreateUser($input: CreateUserInput!) {
+  createUser(input: $input) {
+    ...UserDetail
+  }
+}
+
+mutation UpdateUser($id: ID!, $input: UpdateUserInput!) {
+  updateUser(id: $id, input: $input) {
+    ...UserDetail
+  }
+}
+
+mutation DeleteUser($id: ID!) {
+  deleteUser(id: $id) {
+    ...DeleteResult
+  }
+}
+
+# ----------------------------- PROYECTOS -----------------------------
+
+query Projects($filter: ProjectFilter, $pagination: PaginationInput) {
+  projects(filter: $filter, pagination: $pagination) {
+    ...ProjectSummary
+  }
+}
+
+query Project($id: ID!) {
+  project(id: $id) {
+    ...ProjectDetail
+  }
+}
+
+mutation CreateProject($input: CreateProjectInput!) {
+  createProject(input: $input) {
+    ...ProjectSummary
+  }
+}
+
+mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {
+  updateProject(id: $id, input: $input) {
+    ...ProjectSummary
+  }
+}
+
+mutation DeleteProject($id: ID!) {
+  deleteProject(id: $id) {
+    ...DeleteResult
+  }
+}
+
+# ------------------------------ TAREAS -------------------------------
+
+query Tasks($projectId: ID!, $status: TaskStatus) {
+  tasks(projectId: $projectId, status: $status) {
+    ...TaskSummary
+  }
+}
+
+query Task($id: ID!) {
+  task(id: $id) {
+    ...TaskDetail
+  }
+}
+
+query MyTasks($status: TaskStatus) {
+  myTasks(status: $status) {
+    ...TaskSummary
+    project {
+      id
+      name
+    }
+  }
+}
+
+mutation CreateTask($input: CreateTaskInput!) {
+  createTask(input: $input) {
+    ...TaskSummary
+  }
+}
+
+mutation UpdateTask($id: ID!, $input: UpdateTaskInput!) {
+  updateTask(id: $id, input: $input) {
+    ...TaskSummary
+  }
+}
+
+mutation DeleteTask($id: ID!) {
+  deleteTask(id: $id) {
+    ...DeleteResult
+  }
+}
+
+# ---------------------------- COMENTARIOS ----------------------------
+
+query Comments($taskId: ID!) {
+  comments(taskId: $taskId) {
+    ...CommentDetail
+  }
+}
+
+mutation CreateComment($input: CreateCommentInput!) {
+  createComment(input: $input) {
+    ...CommentDetail
+  }
+}
+
+mutation UpdateComment($id: ID!, $input: UpdateCommentInput!) {
+  updateComment(id: $id, input: $input) {
+    ...CommentDetail
+  }
+}
+
+mutation DeleteComment($id: ID!) {
+  deleteComment(id: $id) {
+    ...DeleteResult
+  }
+}
