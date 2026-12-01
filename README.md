@@ -8,7 +8,7 @@ Es la traducción a GraphQL de una API REST de gestión de usuarios y comentario
 |---|---|
 | **Endpoint** | `POST /graphql` (Apollo Sandbox en `GET /graphql` desde el navegador) |
 | **Salud** | `GET /health` → `{ "status": "ok", "database": "up" }` |
-| **Despliegue en la nube** | _Pendiente: agregar aquí la URL pública tras desplegar (ver [Despliegue](#despliegue-en-la-nube))._ |
+| **Despliegue en la nube (AWS)** | <http://3.19.14.241/graphql> · salud: <http://3.19.14.241/health> (ver [Despliegue](#despliegue-en-la-nube)) |
 | **Archivo de revisión** | [`postman/GraphQL-Workshop.postman_collection.json`](postman/GraphQL-Workshop.postman_collection.json) y [`operations/operations.graphql`](operations/operations.graphql) |
 
 ---
@@ -316,7 +316,26 @@ npm test
 
 ## Despliegue en la nube
 
-El proyecto incluye un [`Dockerfile`](Dockerfile) multi-etapa y [`railway.json`](railway.json). Pasos en **Railway**:
+### Despliegue actual: Amazon EC2 (AWS, región us-east-2)
+
+La API está desplegada en **<http://3.19.14.241/graphql>** (Apollo Sandbox se abre en esa URL desde el navegador).
+
+| Elemento | Detalle |
+|---|---|
+| Cómputo | 1 instancia EC2 `t3.micro` con Amazon Linux 2023 y disco gp3 cifrado de 8 GB |
+| Contenedores | `api` (imagen construida con el [`Dockerfile`](Dockerfile)) y `postgres` (PostgreSQL 16 con volumen persistente), en una red Docker privada; la base **no** se expone a Internet |
+| Red | Security group que solo abre el puerto **80/HTTP** |
+| Secretos | `JWT_SECRET` y la contraseña de la base se generan aleatoriamente en la instancia; la contraseña del SUPERADMIN (`admin@workshop.dev`) **no es la por defecto** y se entrega aparte |
+| Datos | `SEED_DEMO_DATA=true`: existen los usuarios demo `ana@workshop.dev` y `luis@workshop.dev` (`Demo1234*`) |
+| Automatización | [`deploy/ec2-user-data.sh`](deploy/ec2-user-data.sh): instala Docker, clona este repositorio, construye la imagen y arranca los contenedores |
+
+Para probarla con Postman, cambie la variable de colección `baseUrl` a `http://3.19.14.241` y `adminPassword` a la contraseña del SUPERADMIN entregada. La colección completa (35 requests) fue ejecutada contra este despliegue sin fallos.
+
+> La IP pública es la de la instancia: cambia si la instancia se detiene y vuelve a iniciar. Se sirve por HTTP (sin dominio ni certificado TLS).
+
+### Alternativa: Railway
+
+El proyecto incluye también [`railway.json`](railway.json). Pasos en **Railway**:
 
 1. *New Project* → *Deploy from GitHub repo* → seleccionar este repositorio.
 2. Agregar un servicio **PostgreSQL** (*New* → *Database* → *PostgreSQL*).
@@ -339,6 +358,7 @@ La misma imagen funciona en Render, Fly.io u otro servicio de contenedores con c
 - **Sin refresh tokens ni revocación de sesión (logout)**: el JWT vale hasta que expira (`JWT_EXPIRES_IN`), aunque deja de servir en cuanto el usuario se elimina, y los cambios de rol aplican de inmediato.
 - **Sin rate limiting** en `login`; se mitiga con bcrypt y mensajes genéricos, pero en producción convendría limitar intentos.
 - **Sin suscripciones** (tiempo real) de GraphQL.
+- **Despliegue sin HTTPS ni dominio propio**: la instancia EC2 se publica por HTTP en su IP pública; para producción convendría un balanceador o CloudFront con certificado TLS y una base gestionada (Amazon RDS) con respaldos.
 - Los usuarios regulares no pueden editar su propio perfil: según el enunciado, solo el SUPERADMIN modifica usuarios.
 
 **Dificultades encontradas**
@@ -346,4 +366,5 @@ La misma imagen funciona en Render, Fly.io u otro servicio de contenedores con c
 - **Problema N+1**: resolver relaciones campo por campo (p. ej. el autor de cada comentario) generaba una consulta por elemento. Se resolvió con DataLoaders por petición.
 - **Autorización a nivel de campo**: en GraphQL un usuario puede «navegar» a datos ajenos por relaciones (p. ej. `task → project → tasks`). Se añadieron reglas en los resolvers de campo (`Project.tasks` filtra para asignados; `User.projects` es privado).
 - **Login sin romper con tokens vencidos**: el middleware no rechaza la petición si el token es inválido, para que `login`/`register` sigan funcionando; el error se informa solo cuando la operación requiere autenticación.
+- **Primer despliegue en EC2**: el contenedor de la API se reiniciaba en bucle. Revisando el log de arranque de la instancia se encontró que el `umask 077` usado al crear el archivo de secretos quedaba activo para el `git clone`, y el usuario `node` del contenedor no podía leer `package.json`. Se limitó el `umask` a un subshell y se hizo que el healthcheck de PostgreSQL use TCP.
 - **Tipado de resolvers**: se usó graphql-codegen con *mappers* a las entidades de TypeORM para que los resolvers estén fuertemente tipados sin duplicar interfaces a mano.
