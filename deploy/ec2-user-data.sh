@@ -6,8 +6,8 @@
 #   - postgres: PostgreSQL 16 con volumen persistente (no expuesto)
 #   - api:      la API GraphQL publicada en el puerto 80
 #
-# Variables que se reemplazan antes de enviar el script (ver README):
-#   __ADMIN_PASSWORD__  contraseña del SUPERADMIN inicial
+# Antes de enviar el script se reemplaza el marcador de SEED_ADMIN_PASSWORD
+# por la contraseña del SUPERADMIN inicial (ver README).
 # El secreto JWT y la contraseña de la base se generan en la instancia.
 # =====================================================================
 set -euxo pipefail
@@ -29,9 +29,10 @@ dnf install -y docker git
 systemctl enable --now docker
 
 # Secretos generados una sola vez y guardados solo en la instancia.
+# El umask restrictivo se aplica solo en un subshell: si se dejara activo,
+# el código clonado quedaría ilegible para el usuario `node` del contenedor.
 if [ ! -f "$ENV_FILE" ]; then
-  umask 077
-  cat > "$ENV_FILE" <<EOF
+  (umask 077; cat > "$ENV_FILE") <<EOF
 NODE_ENV=production
 PORT=4000
 DB_HOST=postgres
@@ -63,7 +64,7 @@ docker rm -f postgres api >/dev/null 2>&1 || true
 docker run -d --name postgres --network workshop --restart unless-stopped \
   -e POSTGRES_DB="$DB_NAME" -e POSTGRES_USER="$DB_USER" -e POSTGRES_PASSWORD="$DB_PASSWORD" \
   -v workshop_data:/var/lib/postgresql/data \
-  --health-cmd "pg_isready -U $DB_USER -d $DB_NAME" --health-interval 2s --health-retries 30 \
+  --health-cmd "pg_isready -h 127.0.0.1 -U $DB_USER -d $DB_NAME" --health-interval 2s --health-retries 60 \
   postgres:16-alpine
 
 until [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = "healthy" ]; do sleep 2; done
@@ -71,4 +72,10 @@ until [ "$(docker inspect -f '{{.State.Health.Status}}' postgres)" = "healthy" ]
 docker run -d --name api --network workshop --restart unless-stopped \
   --env-file "$ENV_FILE" -p 80:4000 graphql-workshop:latest
 
-echo "DEPLOY_DONE"
+# Espera a que la API responda y deja el estado en el log de arranque (consola EC2).
+for _ in $(seq 1 60); do
+  if curl -fsS http://127.0.0.1/health; then echo; echo "DEPLOY_DONE"; break; fi
+  sleep 3
+done
+docker ps -a
+docker logs --tail 50 api 2>&1 || true
