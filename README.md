@@ -1,8 +1,11 @@
 # Taller GraphQL — Backend Node.js + TypeScript
 
-API **GraphQL** para la gestión de **usuarios**, **proyectos** (módulo 1), **tareas** (módulo 2, vinculadas a proyectos y a usuarios) y **comentarios** sobre tareas, con autenticación **JWT** y autorización por **roles** (`SUPERADMIN`, `REGULAR`).
+API **GraphQL** en Node.js + TypeScript con autenticación **JWT** y autorización por **roles** (`SUPERADMIN`, `REGULAR`). Incluye:
 
-Es la traducción a GraphQL de una API REST de gestión de usuarios y comentarios: se conservan las operaciones CRUD, la autenticación y los roles, y se aprovecha GraphQL para pedir en una sola petición exactamente los datos relacionados que se necesitan (proyecto → tareas → asignado → comentarios → autor), sin sobrecarga de campos ni múltiples viajes al servidor.
+- La **traducción a GraphQL de la API REST del curso** ([`profe-gus/2026-2-nestjs-postgres`](https://github.com/profe-gus/2026-2-nestjs-postgres), la que consume el frontend [`2026-2-nextjs-basics`](https://github.com/profe-gus/2026-2-nextjs-basics)): **usuarios** (registro e inicio de sesión), **estudiantes** con sus **notas** y el **seed**. Ver [Traducción de la API REST](#traducción-de-la-api-rest-del-curso).
+- Los módulos que pide la consigna: **gestión de usuarios** con roles, **proyectos** (módulo 1) vinculados a **tareas** (módulo 2, asignables a usuarios), **comentarios** sobre tareas y **reacciones** a comentarios.
+
+Se conservan las operaciones CRUD, la autenticación y los roles, y se aprovecha GraphQL para pedir en una sola petición exactamente los datos relacionados que se necesitan (estudiante → notas → promedio; proyecto → tareas → asignado → comentarios → reacciones), sin sobrecarga de campos ni múltiples viajes al servidor.
 
 | | |
 |---|---|
@@ -18,14 +21,15 @@ Es la traducción a GraphQL de una API REST de gestión de usuarios y comentario
 1. [Tecnologías](#tecnologías)
 2. [Configuración y ejecución](#configuración-y-ejecución)
 3. [Estructura del proyecto](#estructura-del-proyecto)
-4. [Roles y reglas de autorización](#roles-y-reglas-de-autorización)
-5. [Esquema GraphQL: operaciones y tipos de entrada](#esquema-graphql-operaciones-y-tipos-de-entrada)
-6. [Fragments](#fragments)
-7. [Manejo de errores](#manejo-de-errores)
-8. [Validaciones](#validaciones)
-9. [Revisión de funcionalidades (Postman y pruebas)](#revisión-de-funcionalidades-postman-y-pruebas)
-10. [Despliegue en la nube](#despliegue-en-la-nube)
-11. [Pendientes, limitaciones y dificultades](#pendientes-limitaciones-y-dificultades)
+4. [Traducción de la API REST del curso](#traducción-de-la-api-rest-del-curso)
+5. [Roles y reglas de autorización](#roles-y-reglas-de-autorización)
+6. [Esquema GraphQL: operaciones y tipos de entrada](#esquema-graphql-operaciones-y-tipos-de-entrada)
+7. [Fragments](#fragments)
+8. [Manejo de errores](#manejo-de-errores)
+9. [Validaciones](#validaciones)
+10. [Revisión de funcionalidades (Postman y pruebas)](#revisión-de-funcionalidades-postman-y-pruebas)
+11. [Despliegue en la nube](#despliegue-en-la-nube)
+12. [Pendientes, limitaciones y dificultades](#pendientes-limitaciones-y-dificultades)
 
 ---
 
@@ -106,6 +110,8 @@ Abra <http://localhost:4000/graphql> en el navegador para usar **Apollo Sandbox*
 | `ana@workshop.dev` | `Demo1234*` | REGULAR (dueña del proyecto «Sitio web corporativo») |
 | `luis@workshop.dev` | `Demo1234*` | REGULAR (dueño de «App móvil», asignado a una tarea de Ana) |
 
+El seed de demostración también carga los **40 estudiantes** del seed de la API REST del curso (por ejemplo `gus21`, `juan_pablo34`), con sus notas, y algunas reacciones en los comentarios.
+
 > Cambie estas contraseñas en cualquier despliegue público.
 
 ## Estructura del proyecto
@@ -122,7 +128,8 @@ src/
 │   └── password.ts          # Hash bcrypt
 ├── database/
 │   ├── data-source.ts       # Conexión TypeORM
-│   ├── entities/            # User, Project, Task, Comment y enums
+│   ├── entities/            # User, Project, Task, Comment, Reaction, Student, Grade y enums
+│   ├── seed-students.data.ts # Los 40 estudiantes del seed de la API REST del curso
 │   └── seed.ts              # SUPERADMIN inicial y datos de demostración
 ├── errors/index.ts          # Errores tipados y formatError
 ├── validation/schemas.ts    # Esquemas zod de cada input
@@ -141,6 +148,43 @@ tests/                          # Pruebas de integración
 
 **Flujo de una petición:** `Express` → `authMiddleware` (verifica el JWT) → `Apollo Server` → `buildContext` (carga el usuario desde la BD) → resolver → servicio (`validate` con zod + `requireAuth`/`requireRole` + reglas de propiedad) → TypeORM. Las relaciones se resuelven con DataLoaders.
 
+## Traducción de la API REST del curso
+
+La API REST que se trabajó en clase es [`profe-gus/2026-2-nestjs-postgres`](https://github.com/profe-gus/2026-2-nestjs-postgres) (NestJS + PostgreSQL), consumida por el frontend [`profe-gus/2026-2-nextjs-basics`](https://github.com/profe-gus/2026-2-nextjs-basics). Cada endpoint tiene su equivalente GraphQL con la misma funcionalidad:
+
+| REST (original) | GraphQL (este proyecto) | Notas de la traducción |
+|---|---|---|
+| `POST /user/signup` `{ email, password, fullName }` | `mutation register(input: { name, email, password })` → `AuthPayload { token, expiresIn, user }` | Devuelve el usuario como objeto tipado junto al token |
+| `POST /user/auth` `{ email, password }` | `mutation login(input: { email, password })` → `AuthPayload` | Mismo mensaje genérico ante credenciales incorrectas |
+| `POST /user/private` (prueba del JWT) | `query me` → `User` | Devuelve el usuario autenticado en vez de `{ message }` |
+| `GET /student?limit=&skip=` | `query students(filter, pagination: { limit, offset })` → `[Student]` | Se agregan filtros (`search`, `isActive`, `gender`) |
+| `GET /student/:term` (id, nombre o apodo) | `query student(term: String!)` → `Student` | Misma búsqueda: UUID, nombre sin distinguir mayúsculas o apodo |
+| `POST /student` (rol `teacher`) | `mutation createStudent(input: CreateStudentInput)` → `Student` | Crea el estudiante con sus notas; genera el apodo igual que REST |
+| `PATCH /student/:id` | `mutation updateStudent(id, input: UpdateStudentInput)` → `Student` | Combina notas por asignatura (actualiza las existentes y agrega las nuevas) en una transacción, como `updateV2` |
+| `DELETE /student/:id` (rol `admin`) | `mutation deleteStudent(id)` → `DeletePayload` | Solo `SUPERADMIN`; las notas se eliminan en cascada |
+| `GET /seed` | `mutation seedStudents` → `SeedPayload { message, studentsCreated }` | Mismos 40 estudiantes; es una mutación porque modifica datos (solo `SUPERADMIN`) |
+
+**Roles:** los roles REST `teacher` y `admin` corresponden a `REGULAR` y `SUPERADMIN`.
+
+**Mejoras respecto a REST:**
+- Un cliente pide solo los campos que necesita. Por ejemplo, el listado del frontend puede pedir `{ id name nickname email isActive }` sin las notas, y el detalle pide `grades` en la misma petición.
+- Campo calculado `average` (promedio de notas).
+- Todas las operaciones exigen autenticación. En REST, `GET` y `PATCH /student` eran públicos.
+- Validaciones más estrictas: notas enteras de 0 a 5, sin asignaturas repetidas, edad positiva y apodo único.
+- Errores tipados en lugar de `500` ante un correo duplicado: devuelve `CONFLICT`.
+
+Ejemplo, equivalente a `GET /student/gus21` pidiendo solo lo necesario:
+
+```graphql
+query {
+  student(term: "gus21") {
+    name
+    average
+    grades { subject grade }
+  }
+}
+```
+
 ## Roles y reglas de autorización
 
 Toda operación, excepto `register` y `login`, exige un JWT válido. El usuario se vuelve a cargar desde la base de datos en cada petición: si se elimina o cambia de rol, el token anterior deja de otorgar esos permisos de inmediato.
@@ -156,6 +200,10 @@ Toda operación, excepto `register` y `login`, exige un JWT válido. El usuario 
 | **Comentarios** – leer / crear | Si puede ver la tarea (dueño del proyecto o asignado) | ✅ |
 | **Comentarios** – editar | Solo el autor | Solo el autor |
 | **Comentarios** – eliminar | El autor o el dueño del proyecto (moderación) | ✅ |
+| **Reacciones** – ver / reaccionar | Si puede ver la tarea del comentario; una reacción por usuario y comentario | ✅ |
+| **Reacciones** – quitar / eliminar | Solo la propia | Cualquiera (`deleteReaction`) |
+| **Estudiantes** – listar / buscar / crear / editar | ✅ | ✅ |
+| **Estudiantes** – eliminar y `seedStudents` | ❌ `FORBIDDEN` | ✅ |
 
 El registro público siempre crea usuarios `REGULAR`: el input `RegisterInput` no tiene campo `role`.
 
@@ -168,9 +216,11 @@ El esquema completo está en [`src/graphql/typeDefs.ts`](src/graphql/typeDefs.ts
 - `User { id name email role projects assignedTasks createdAt updatedAt }`
 - `Project { id name description status owner tasks(status) taskCount createdAt updatedAt }`
 - `Task { id title description status priority dueDate project assignee comments createdAt updatedAt }`
-- `Comment { id content author task createdAt updatedAt }`
-- `AuthPayload { token expiresIn user }` · `DeletePayload { id success message }`
-- Enums: `Role (SUPERADMIN, REGULAR)`, `ProjectStatus (PLANNED, ACTIVE, COMPLETED, ARCHIVED)`, `TaskStatus (TODO, IN_PROGRESS, DONE)`, `TaskPriority (LOW, MEDIUM, HIGH)`. Escalar `DateTime` (ISO-8601).
+- `Comment { id content author task reactions reactionSummary myReaction createdAt updatedAt }`
+- `Reaction { id type user comment createdAt updatedAt }` · `ReactionCount { type count }`
+- `Student { id name age email isActive gender favoriteSubjects nickname grades average createdAt updatedAt }` · `Grade { id subject grade }`
+- `AuthPayload { token expiresIn user }` · `DeletePayload { id success message }` · `SeedPayload { message studentsCreated }`
+- Enums: `Role (SUPERADMIN, REGULAR)`, `ProjectStatus (PLANNED, ACTIVE, COMPLETED, ARCHIVED)`, `TaskStatus (TODO, IN_PROGRESS, DONE)`, `TaskPriority (LOW, MEDIUM, HIGH)`, `ReactionType (LIKE, LOVE, LAUGH, WOW, SAD, ANGRY)`, `Gender (MALE, FEMALE, OTHER)`. Escalar `DateTime` (ISO-8601).
 
 ### Queries
 
@@ -185,6 +235,9 @@ El esquema completo está en [`src/graphql/typeDefs.ts`](src/graphql/typeDefs.ts
 | `task` | `id: ID!` | `Task!` | Dueño, asignado o SUPERADMIN |
 | `myTasks` | `status: TaskStatus` | `[Task!]!` | Autenticado (tareas asignadas a él) |
 | `comments` | `taskId: ID!` | `[Comment!]!` | Quien puede ver la tarea |
+| `reactions` | `commentId: ID!`, `type: ReactionType` | `[Reaction!]!` | Quien puede ver la tarea del comentario |
+| `students` | `filter: StudentFilter { search, isActive, gender }`, `pagination` | `[Student!]!` | Autenticado |
+| `student` | `term: String!` (id, nombre o apodo) | `Student!` | Autenticado |
 
 ### Mutations
 
@@ -204,6 +257,13 @@ El esquema completo está en [`src/graphql/typeDefs.ts`](src/graphql/typeDefs.ts
 | `createComment` | `CreateCommentInput { taskId!, content! }` | `Comment!` | Quien puede ver la tarea |
 | `updateComment` | `id`, `UpdateCommentInput { content! }` | `Comment!` | Autor |
 | `deleteComment` | `id` | `DeletePayload!` | Autor, dueño del proyecto o SUPERADMIN |
+| `reactToComment` | `ReactToCommentInput { commentId!, type! }` | `Reaction!` (crea o cambia la reacción propia) | Quien puede ver la tarea |
+| `removeReaction` | `commentId` | `DeletePayload!` | El usuario autenticado (su reacción) |
+| `deleteReaction` | `id` | `DeletePayload!` | Autor de la reacción o SUPERADMIN |
+| `createStudent` | `CreateStudentInput { name!, age!, email!, isActive = true, gender!, favoriteSubjects = [], nickname, grades: [GradeInput { subject!, grade! }] = [] }` | `Student!` | Autenticado |
+| `updateStudent` | `id`, `UpdateStudentInput { name, age, email, isActive, gender, favoriteSubjects, nickname, grades }` (notas combinadas por asignatura) | `Student!` | Autenticado |
+| `deleteStudent` | `id` | `DeletePayload!` | SUPERADMIN |
+| `seedStudents` | — | `SeedPayload!` | SUPERADMIN |
 
 ### Ejemplo con HTTP
 
@@ -241,9 +301,14 @@ query {
 | `ProjectDetail` | `Project` | `ProjectSummary`, `TaskSummary` | `Project` |
 | `TaskSummary` | `Task` | `UserBasic` | `Tasks`, `MyTasks`, `CreateTask`, `UpdateTask` |
 | `TaskDetail` | `Task` | `TaskSummary`, `CommentDetail` | `Task` |
-| `CommentDetail` | `Comment` | `UserBasic` | `Comments`, `CreateComment`, `UpdateComment` |
+| `CommentDetail` | `Comment` | `UserBasic`, `ReactionStats` | `Comments`, `CreateComment`, `UpdateComment`, `TaskDetail` |
+| `ReactionStats` | `Comment` | — | `CommentDetail`, `ReactToComment` |
+| `ReactionFields` | `Reaction` | `UserBasic` | `Reactions`, `ReactToComment` |
+| `GradeFields` | `Grade` | — | `StudentDetail` |
+| `StudentSummary` | `Student` | — | `Students`, `StudentDetail` |
+| `StudentDetail` | `Student` | `StudentSummary`, `GradeFields` | `Student`, `CreateStudent`, `UpdateStudent` |
 | `AuthResult` | `AuthPayload` | `UserDetail` | `Register`, `Login` |
-| `DeleteResult` | `DeletePayload` | — | Todas las mutaciones `delete*` |
+| `DeleteResult` | `DeletePayload` | — | Todas las mutaciones `delete*` y `removeReaction` |
 
 Así, agregar un campo a `UserBasic` lo agrega automáticamente en todas las operaciones que muestran usuarios. Una prueba automatizada valida que el archivo completo sea válido contra el esquema, y la colección de Postman se genera desde él incluyendo en cada request solo los fragments que esa operación usa (`graphql.separateOperations`).
 
@@ -289,6 +354,9 @@ Además de la validación de tipos de GraphQL, cada input se valida con **zod** 
 - **Contraseña**: 8–72 caracteres, con mayúscula, minúscula y número.
 - **Nombres y títulos**: se recortan espacios; longitudes mínimas y máximas (usuario 2–100, proyecto 3–120, tarea 3–150, comentario 1–2000).
 - **Ids**: deben ser UUID válidos; `ownerId`/`assigneeId` deben existir.
+- **Estudiantes**: edad entera de 1 a 120, género del enum, correo y apodo únicos (`CONFLICT` si se repiten), máximo 20 asignaturas favoritas (se eliminan duplicadas).
+- **Notas**: enteras de 0 a 5, asignatura de 1 a 80 caracteres y sin asignaturas repetidas en una misma petición (sin distinguir mayúsculas).
+- **Reacciones**: tipo del enum `ReactionType` y comentario existente y visible para el usuario.
 - **Updates**: deben traer al menos un campo; no se acepta `null` en campos obligatorios.
 - **Paginación**: `limit` entre 1 y 100, `offset` ≥ 0.
 - **DateTime**: ISO-8601 válido.
@@ -304,7 +372,7 @@ Además de la validación de tipos de GraphQL, cada input se valida con **zod** 
 3. En local, asegúrese de tener los datos de demostración (`npm run seed` o `SEED_DEMO_DATA=true`); en la nube ya están cargados.
 4. Ejecute la colección completa con **Run collection**: los scripts guardan tokens e ids automáticamente.
 
-Carpetas: *Autenticación* → *Usuarios* → *Proyectos* → *Tareas* → *Comentarios* → *Manejo de errores y autorización* → *Limpieza* (35 requests, cada uno con pruebas).
+Carpetas: *Autenticación* → *Usuarios* → *Proyectos* → *Tareas* → *Comentarios* → *Reacciones* → *Estudiantes (traducción de la API REST /student)* → *Manejo de errores y autorización* → *Limpieza* (54 requests, cada uno con pruebas). Los nombres de la carpeta de estudiantes indican el endpoint REST equivalente.
 
 ### Pruebas automatizadas
 
@@ -313,7 +381,7 @@ npm run db:test:up   # PostgreSQL desechable en el puerto 5436
 npm test
 ```
 
-36 pruebas de integración que levantan la app real sobre una base limpia: autenticación JWT (tokens falsificados, expirados), roles, CRUD de cada módulo, reglas de propiedad, validaciones, códigos de error, límite de profundidad, y la ejecución completa de la colección de Postman. GitHub Actions las ejecuta en cada push ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+51 pruebas de integración que levantan la app real sobre una base limpia: autenticación JWT (tokens falsificados, expirados), roles, CRUD de cada módulo, reglas de propiedad, la traducción de la API REST (seed, búsqueda por término, combinación de notas, apodos), reacciones, validaciones, códigos de error, límite de profundidad, y la ejecución completa de la colección de Postman. GitHub Actions las ejecuta en cada push ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ## Despliegue en la nube
 
@@ -335,7 +403,7 @@ Cliente ──HTTPS──▶ Amazon CloudFront ──HTTP (solo IPs de CloudFron
 | Datos | `SEED_DEMO_DATA=true`: existen los usuarios demo `ana@workshop.dev` y `luis@workshop.dev` (`Demo1234*`) |
 | Automatización | [`deploy/ec2-user-data.sh`](deploy/ec2-user-data.sh): instala Docker, clona este repositorio, construye la imagen y arranca los contenedores |
 
-La colección de Postman ya trae `baseUrl` = `https://d1bvoxqizdf9fc.cloudfront.net`; solo falta completar `adminPassword` con la contraseña del SUPERADMIN entregada. La colección completa (35 requests) fue ejecutada por HTTPS contra este despliegue sin fallos.
+La colección de Postman ya trae `baseUrl` = `https://d1bvoxqizdf9fc.cloudfront.net`; solo falta completar `adminPassword` con la contraseña del SUPERADMIN entregada. La colección completa (54 requests) fue ejecutada por HTTPS contra este despliegue sin fallos.
 
 > El origen de CloudFront es el nombre DNS público de la instancia: si la instancia se detiene y vuelve a iniciar, ese nombre cambia y hay que actualizar el origen de la distribución.
 
@@ -366,8 +434,11 @@ La misma imagen funciona en Render, Fly.io u otro servicio de contenedores con c
 - **Sin suscripciones** (tiempo real) de GraphQL.
 - **Sin dominio propio**: el HTTPS usa el dominio y certificado por defecto de CloudFront (`*.cloudfront.net`). El tramo CloudFront→EC2 va por HTTP dentro de AWS, restringido a las IPs de CloudFront. Para producción convendría además una base gestionada (Amazon RDS) con respaldos en lugar de PostgreSQL en la misma instancia.
 - Los usuarios regulares no pueden editar su propio perfil: según el enunciado, solo el SUPERADMIN modifica usuarios.
+- **Diferencias con la API REST del curso**: el registro usa `name` en lugar de `fullName`, y los roles son `SUPERADMIN`/`REGULAR` en lugar de `admin`/`teacher`/`super-user` (el rol `super-user` no tenía uso en la API REST). El apodo de un estudiante es único y se recalcula sin acumular la edad (en REST, cada `PATCH` volvía a concatenar la edad). El frontend de Next.js del curso sigue apuntando a la API REST; no se migró a GraphQL.
 
 **Dificultades encontradas**
+
+- **Traducir la semántica de REST**: `GET /seed` modifica datos, así que en GraphQL es una mutación (`seedStudents`) y no una query. El `PATCH` con combinación de notas (`updateV2`) se mantuvo en una transacción. Se definió explícitamente la conversión entre el enum `Gender` de GraphQL (`MALE`) y el valor almacenado por la API REST (`Male`).
 
 - **Problema N+1**: resolver relaciones campo por campo (p. ej. el autor de cada comentario) generaba una consulta por elemento. Se resolvió con DataLoaders por petición.
 - **Autorización a nivel de campo**: en GraphQL un usuario puede «navegar» a datos ajenos por relaciones (p. ej. `task → project → tasks`). Se añadieron reglas en los resolvers de campo (`Project.tasks` filtra para asignados; `User.projects` es privado).
