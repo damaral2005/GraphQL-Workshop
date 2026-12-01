@@ -8,7 +8,7 @@ Es la traducción a GraphQL de una API REST de gestión de usuarios y comentario
 |---|---|
 | **Endpoint** | `POST /graphql` (Apollo Sandbox en `GET /graphql` desde el navegador) |
 | **Salud** | `GET /health` → `{ "status": "ok", "database": "up" }` |
-| **Despliegue en la nube (AWS)** | <http://3.19.14.241/graphql> · salud: <http://3.19.14.241/health> (ver [Despliegue](#despliegue-en-la-nube)) |
+| **Despliegue en la nube (AWS, HTTPS)** | <https://d1bvoxqizdf9fc.cloudfront.net/graphql> · salud: <https://d1bvoxqizdf9fc.cloudfront.net/health> (ver [Despliegue](#despliegue-en-la-nube)) |
 | **Archivo de revisión** | [`postman/GraphQL-Workshop.postman_collection.json`](postman/GraphQL-Workshop.postman_collection.json) y [`operations/operations.graphql`](operations/operations.graphql) |
 
 ---
@@ -318,20 +318,25 @@ npm test
 
 ### Despliegue actual: Amazon EC2 (AWS, región us-east-2)
 
-La API está desplegada en **<http://3.19.14.241/graphql>** (Apollo Sandbox se abre en esa URL desde el navegador).
+La API está desplegada en **<https://d1bvoxqizdf9fc.cloudfront.net/graphql>** (Apollo Sandbox se abre en esa URL desde el navegador). Las peticiones por `http://` se redirigen a `https://`.
+
+```
+Cliente ──HTTPS──▶ Amazon CloudFront ──HTTP (solo IPs de CloudFront)──▶ EC2 :80 ──▶ contenedor api ──▶ contenedor postgres
+```
 
 | Elemento | Detalle |
 |---|---|
 | Cómputo | 1 instancia EC2 `t3.micro` con Amazon Linux 2023 y disco gp3 cifrado de 8 GB |
 | Contenedores | `api` (imagen construida con el [`Dockerfile`](Dockerfile)) y `postgres` (PostgreSQL 16 con volumen persistente), en una red Docker privada; la base **no** se expone a Internet |
-| Red | Security group que solo abre el puerto **80/HTTP** |
+| HTTPS | Distribución de **Amazon CloudFront** con su certificado TLS por defecto (`*.cloudfront.net`), redirección HTTP→HTTPS, sin caché (política `CachingDisabled`) y reenvío de encabezados, query y cuerpo al origen (`AllViewerExceptHostHeader`) para que `Authorization` llegue a la API |
+| Red | El security group de la instancia solo acepta el puerto 80 desde la lista de prefijos administrada de CloudFront (`com.amazonaws.global.cloudfront.origin-facing`): la IP de la instancia **no** es accesible directamente desde Internet |
 | Secretos | `JWT_SECRET` y la contraseña de la base se generan aleatoriamente en la instancia; la contraseña del SUPERADMIN (`admin@workshop.dev`) **no es la por defecto** y se entrega aparte |
 | Datos | `SEED_DEMO_DATA=true`: existen los usuarios demo `ana@workshop.dev` y `luis@workshop.dev` (`Demo1234*`) |
 | Automatización | [`deploy/ec2-user-data.sh`](deploy/ec2-user-data.sh): instala Docker, clona este repositorio, construye la imagen y arranca los contenedores |
 
-Para probarla con Postman, cambie la variable de colección `baseUrl` a `http://3.19.14.241` y `adminPassword` a la contraseña del SUPERADMIN entregada. La colección completa (35 requests) fue ejecutada contra este despliegue sin fallos.
+Para probarla con Postman, cambie la variable de colección `baseUrl` a `https://d1bvoxqizdf9fc.cloudfront.net` y `adminPassword` a la contraseña del SUPERADMIN entregada. La colección completa (35 requests) fue ejecutada por HTTPS contra este despliegue sin fallos.
 
-> La IP pública es la de la instancia: cambia si la instancia se detiene y vuelve a iniciar. Se sirve por HTTP (sin dominio ni certificado TLS).
+> El origen de CloudFront es el nombre DNS público de la instancia: si la instancia se detiene y vuelve a iniciar, ese nombre cambia y hay que actualizar el origen de la distribución.
 
 ### Alternativa: Railway
 
@@ -358,7 +363,7 @@ La misma imagen funciona en Render, Fly.io u otro servicio de contenedores con c
 - **Sin refresh tokens ni revocación de sesión (logout)**: el JWT vale hasta que expira (`JWT_EXPIRES_IN`), aunque deja de servir en cuanto el usuario se elimina, y los cambios de rol aplican de inmediato.
 - **Sin rate limiting** en `login`; se mitiga con bcrypt y mensajes genéricos, pero en producción convendría limitar intentos.
 - **Sin suscripciones** (tiempo real) de GraphQL.
-- **Despliegue sin HTTPS ni dominio propio**: la instancia EC2 se publica por HTTP en su IP pública; para producción convendría un balanceador o CloudFront con certificado TLS y una base gestionada (Amazon RDS) con respaldos.
+- **Sin dominio propio**: el HTTPS usa el dominio y certificado por defecto de CloudFront (`*.cloudfront.net`). El tramo CloudFront→EC2 va por HTTP dentro de AWS, restringido a las IPs de CloudFront. Para producción convendría además una base gestionada (Amazon RDS) con respaldos en lugar de PostgreSQL en la misma instancia.
 - Los usuarios regulares no pueden editar su propio perfil: según el enunciado, solo el SUPERADMIN modifica usuarios.
 
 **Dificultades encontradas**
