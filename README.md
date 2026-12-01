@@ -75,6 +75,10 @@ npm run build && npm start
 
 Abra <http://localhost:4000/graphql> en el navegador para usar **Apollo Sandbox** (explorador con autocompletado y documentación del esquema). Para operaciones protegidas agregue el encabezado `Authorization: Bearer <token>`.
 
+## contraseña admin
+SUPERADMIN email: admin@workshop.dev
+SUPERADMIN password: Gw655c1e895c5e02709238c80b9
+
 ### Variables de entorno
 
 | Variable | Descripción | Por defecto |
