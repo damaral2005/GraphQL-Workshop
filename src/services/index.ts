@@ -4,6 +4,8 @@ import { UserService } from './user.service';
 import { ProjectService } from './project.service';
 import { TaskService } from './task.service';
 import { CommentService } from './comment.service';
+import { ReactionService } from './reaction.service';
+import { StudentService } from './student.service';
 
 /** Servicios de dominio, instanciados por petición con el contexto actual. */
 export interface Services {
@@ -12,6 +14,8 @@ export interface Services {
   projects: ProjectService;
   tasks: TaskService;
   comments: CommentService;
+  reactions: ReactionService;
+  students: StudentService;
 }
 
 export function createServices(ctx: GraphQLContext): Services {
@@ -23,7 +27,9 @@ export function createServices(ctx: GraphQLContext): Services {
     projects,
     tasks,
     comments: new CommentService(ctx, tasks),
+    reactions: new ReactionService(ctx, tasks),
+    students: new StudentService(ctx),
   };
 }
 
-export { AuthService, UserService, ProjectService, TaskService, CommentService };
+export { AuthService, UserService, ProjectService, TaskService, CommentService, ReactionService, StudentService };

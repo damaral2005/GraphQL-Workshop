@@ -1,5 +1,18 @@
 import type { DataSource } from 'typeorm';
-import { Comment, Project, ProjectStatus, Role, Task, TaskPriority, TaskStatus, User } from './entities';
+import {
+  Comment,
+  Project,
+  ProjectStatus,
+  Reaction,
+  ReactionType,
+  Role,
+  Student,
+  Task,
+  TaskPriority,
+  TaskStatus,
+  User,
+} from './entities';
+import { StudentService } from '../services/student.service';
 import { hashPassword } from '../auth/password';
 import { env } from '../config/env';
 
@@ -29,11 +42,19 @@ export async function ensureSuperAdmin(ds: DataSource): Promise<User> {
 export const DEMO_PASSWORD = 'Demo1234*';
 
 /**
- * Carga datos de demostración (idempotente): dos usuarios regulares con
- * proyectos, tareas asignadas y comentarios.
+ * Carga datos de demostración (idempotente): los 40 estudiantes de la API
+ * REST del curso y dos usuarios regulares con proyectos, tareas asignadas,
+ * comentarios y reacciones.
  */
 export async function seedDemoData(ds: DataSource): Promise<void> {
   const admin = await ensureSuperAdmin(ds);
+
+  // Estudiantes de la API REST del curso (mismo contenido que su GET /seed).
+  if ((await ds.getRepository(Student).count()) === 0) {
+    const created = await ds.transaction((manager) => StudentService.loadSeed(manager));
+    console.log(`[seed] ${created} estudiantes cargados`);
+  }
+
   const users = ds.getRepository(User);
   if (await users.existsBy({ email: 'ana@workshop.dev' })) {
     console.log('[seed] Los datos de demostración ya existen');
@@ -76,10 +97,16 @@ export async function seedDemoData(ds: DataSource): Promise<void> {
   ]);
 
   const comments = ds.getRepository(Comment);
-  await comments.save([
+  const [palette, firstVersion] = await comments.save([
     comments.create({ taskId: design!.id, authorId: ana!.id, content: 'Usar la nueva paleta de colores.' }),
     comments.create({ taskId: design!.id, authorId: luis!.id, content: 'Primera versión lista para revisión.' }),
     comments.create({ taskId: deploy!.id, authorId: admin.id, content: 'Recuerden configurar las variables de entorno.' }),
+  ]);
+
+  const reactions = ds.getRepository(Reaction);
+  await reactions.save([
+    reactions.create({ commentId: palette!.id, userId: luis!.id, type: ReactionType.LIKE }),
+    reactions.create({ commentId: firstVersion!.id, userId: ana!.id, type: ReactionType.LOVE }),
   ]);
 
   console.log(`[seed] Datos de demostración creados (usuarios ana@ y luis@workshop.dev, contraseña ${DEMO_PASSWORD})`);

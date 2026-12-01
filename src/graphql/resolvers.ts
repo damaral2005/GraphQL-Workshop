@@ -2,6 +2,7 @@ import type { Resolvers } from './generated/types';
 import { DateTimeScalar } from './scalars';
 import { NotFoundError } from '../errors';
 import { requireAuth } from '../auth/guards';
+import { Comment, Gender } from '../database/entities';
 
 /**
  * Resolvers de la API. Son deliberadamente delgados: delegan la validación,
@@ -10,6 +11,9 @@ import { requireAuth } from '../auth/guards';
  */
 export const resolvers: Resolvers = {
   DateTime: DateTimeScalar,
+
+  // El esquema expone MALE/FEMALE/OTHER; internamente se guardan los valores de la API REST.
+  Gender: { MALE: Gender.MALE, FEMALE: Gender.FEMALE, OTHER: Gender.OTHER },
 
   Query: {
     me: (_p, _a, { services }) => services.users.me(),
@@ -24,6 +28,11 @@ export const resolvers: Resolvers = {
     myTasks: (_p, { status }, { services }) => services.tasks.myTasks(status),
 
     comments: (_p, { taskId }, { services }) => services.comments.listByTask(taskId),
+
+    reactions: (_p, { commentId, type }, { services }) => services.reactions.list(commentId, type),
+
+    students: (_p, { filter, pagination }, { services }) => services.students.list(filter, pagination),
+    student: (_p, { term }, { services }) => services.students.findByTerm(term),
   },
 
   Mutation: {
@@ -45,6 +54,15 @@ export const resolvers: Resolvers = {
     createComment: (_p, { input }, { services }) => services.comments.create(input),
     updateComment: (_p, { id, input }, { services }) => services.comments.update(id, input),
     deleteComment: (_p, { id }, { services }) => services.comments.delete(id),
+
+    reactToComment: (_p, { input }, { services }) => services.reactions.react(input),
+    removeReaction: (_p, { commentId }, { services }) => services.reactions.removeOwn(commentId),
+    deleteReaction: (_p, { id }, { services }) => services.reactions.deleteById(id),
+
+    createStudent: (_p, { input }, { services }) => services.students.create(input),
+    updateStudent: (_p, { id, input }, { services }) => services.students.update(id, input),
+    deleteStudent: (_p, { id }, { services }) => services.students.delete(id),
+    seedStudents: (_p, _a, { services }) => services.students.seed(),
   },
 
   User: {
@@ -95,6 +113,31 @@ export const resolvers: Resolvers = {
       const task = await loaders.taskById.load(comment.taskId);
       if (!task) throw new NotFoundError('Tarea', comment.taskId);
       return task;
+    },
+    reactions: (comment, _a, { loaders }) => loaders.reactionsByCommentId.load(comment.id),
+    reactionSummary: (comment, _a, { services }) => services.reactions.summary(comment.id),
+    myReaction: (comment, _a, { services }) => services.reactions.mine(comment.id),
+  },
+
+  Reaction: {
+    user: async (reaction, _a, { loaders }) => {
+      const user = await loaders.userById.load(reaction.userId);
+      if (!user) throw new NotFoundError('Usuario', reaction.userId);
+      return user;
+    },
+    comment: async (reaction, _a, { dataSource }) => {
+      const comment = await dataSource.getRepository(Comment).findOneBy({ id: reaction.commentId });
+      if (!comment) throw new NotFoundError('Comentario', reaction.commentId);
+      return comment;
+    },
+  },
+
+  Student: {
+    grades: (student, _a, { loaders }) => loaders.gradesByStudentId.load(student.id),
+    average: async (student, _a, { loaders }) => {
+      const grades = await loaders.gradesByStudentId.load(student.id);
+      if (grades.length === 0) return null;
+      return Math.round((grades.reduce((sum, g) => sum + g.grade, 0) / grades.length) * 100) / 100;
     },
   },
 };

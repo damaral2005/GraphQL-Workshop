@@ -1,6 +1,6 @@
 import DataLoader from 'dataloader';
 import { In, type DataSource } from 'typeorm';
-import { Comment, Project, Task, User } from '../database/entities';
+import { Comment, Grade, Project, Reaction, Task, User } from '../database/entities';
 
 /**
  * DataLoaders por petición. Agrupan las consultas de los resolvers de campo
@@ -15,6 +15,8 @@ export interface Loaders {
   tasksByProjectId: DataLoader<string, Task[]>;
   taskCountByProjectId: DataLoader<string, number>;
   commentsByTaskId: DataLoader<string, Comment[]>;
+  reactionsByCommentId: DataLoader<string, Reaction[]>;
+  gradesByStudentId: DataLoader<string, Grade[]>;
 }
 
 /** Ordena los resultados según las claves pedidas (requisito de DataLoader). */
@@ -39,6 +41,8 @@ export function createLoaders(ds: DataSource): Loaders {
   const projects = ds.getRepository(Project);
   const tasks = ds.getRepository(Task);
   const comments = ds.getRepository(Comment);
+  const reactions = ds.getRepository(Reaction);
+  const grades = ds.getRepository(Grade);
 
   return {
     userById: new DataLoader(async (ids) => byId(ids, await users.findBy({ id: In([...ids]) }))),
@@ -62,6 +66,14 @@ export function createLoaders(ds: DataSource): Loaders {
     commentsByTaskId: new DataLoader(async (ids) => {
       const rows = await comments.find({ where: { taskId: In([...ids]) }, order: { createdAt: 'ASC' } });
       return groupBy(ids, rows, (c) => c.taskId);
+    }),
+    reactionsByCommentId: new DataLoader(async (ids) => {
+      const rows = await reactions.find({ where: { commentId: In([...ids]) }, order: { createdAt: 'ASC' } });
+      return groupBy(ids, rows, (r) => r.commentId);
+    }),
+    gradesByStudentId: new DataLoader(async (ids) => {
+      const rows = await grades.find({ where: { studentId: In([...ids]) }, order: { subject: 'ASC' } });
+      return groupBy(ids, rows, (g) => g.studentId);
     }),
   };
 }

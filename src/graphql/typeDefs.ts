@@ -34,6 +34,23 @@ export const typeDefs = /* GraphQL */ `
     HIGH
   }
 
+  "Género de un estudiante (en la API REST original: Male, Female, Other)."
+  enum Gender {
+    MALE
+    FEMALE
+    OTHER
+  }
+
+  "Tipo de reacción a un comentario."
+  enum ReactionType {
+    LIKE
+    LOVE
+    LAUGH
+    WOW
+    SAD
+    ANGRY
+  }
+
   "Usuario registrado. La contraseña nunca se expone."
   type User {
     id: ID!
@@ -84,8 +101,63 @@ export const typeDefs = /* GraphQL */ `
     content: String!
     author: User!
     task: Task!
+    "Todas las reacciones del comentario."
+    reactions: [Reaction!]!
+    "Conteo de reacciones por tipo (solo tipos con al menos una)."
+    reactionSummary: [ReactionCount!]!
+    "Reacción del usuario autenticado, o null si no ha reaccionado."
+    myReaction: ReactionType
     createdAt: DateTime!
     updatedAt: DateTime!
+  }
+
+  "Reacción de un usuario a un comentario (una por usuario y comentario)."
+  type Reaction {
+    id: ID!
+    type: ReactionType!
+    user: User!
+    comment: Comment!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+  }
+
+  "Cantidad de reacciones de un tipo."
+  type ReactionCount {
+    type: ReactionType!
+    count: Int!
+  }
+
+  """
+  Estudiante: traducción a GraphQL del recurso /student de la API REST del curso.
+  """
+  type Student {
+    id: ID!
+    name: String!
+    age: Int!
+    email: String!
+    isActive: Boolean!
+    gender: Gender!
+    favoriteSubjects: [String!]!
+    "Generado: nombre (o apodo enviado) en minúsculas con _ en lugar de espacios, más la edad."
+    nickname: String!
+    grades: [Grade!]!
+    "Promedio de las notas (null si no tiene notas). Campo calculado, no existía en REST."
+    average: Float
+    createdAt: DateTime!
+    updatedAt: DateTime!
+  }
+
+  "Nota de un estudiante en una asignatura (escala 0 a 5)."
+  type Grade {
+    id: ID!
+    subject: String!
+    grade: Int!
+  }
+
+  "Resultado de ejecutar el seed de estudiantes."
+  type SeedPayload {
+    message: String!
+    studentsCreated: Int!
   }
 
   "Respuesta de registro e inicio de sesión."
@@ -189,6 +261,49 @@ export const typeDefs = /* GraphQL */ `
     content: String!
   }
 
+  input ReactToCommentInput {
+    commentId: ID!
+    type: ReactionType!
+  }
+
+  "Nota de una asignatura. En una actualización, si la asignatura ya existe se reemplaza su nota."
+  input GradeInput {
+    subject: String!
+    "Entero entre 0 y 5."
+    grade: Int!
+  }
+
+  input CreateStudentInput {
+    name: String!
+    age: Int!
+    email: String!
+    isActive: Boolean = true
+    gender: Gender!
+    favoriteSubjects: [String!] = []
+    "Opcional; si no se envía se usa el nombre."
+    nickname: String
+    grades: [GradeInput!] = []
+  }
+
+  input UpdateStudentInput {
+    name: String
+    age: Int
+    email: String
+    isActive: Boolean
+    gender: Gender
+    favoriteSubjects: [String!]
+    nickname: String
+    "Se combinan por asignatura: actualiza las existentes y agrega las nuevas."
+    grades: [GradeInput!]
+  }
+
+  input StudentFilter {
+    "Busca por nombre, apodo o correo (no distingue mayúsculas)."
+    search: String
+    isActive: Boolean
+    gender: Gender
+  }
+
   "Paginación por desplazamiento."
   input PaginationInput {
     "Entre 1 y 100. Por defecto 20."
@@ -215,6 +330,14 @@ export const typeDefs = /* GraphQL */ `
 
     "Comentarios de una tarea."
     comments(taskId: ID!): [Comment!]!
+
+    "Reacciones de un comentario (quien puede ver la tarea)."
+    reactions(commentId: ID!, type: ReactionType): [Reaction!]!
+
+    "Lista de estudiantes (REST: GET /student?limit&skip)."
+    students(filter: StudentFilter, pagination: PaginationInput): [Student!]!
+    "Busca un estudiante por id, nombre o apodo (REST: GET /student/:term)."
+    student(term: String!): Student!
   }
 
   type Mutation {
@@ -241,5 +364,21 @@ export const typeDefs = /* GraphQL */ `
     createComment(input: CreateCommentInput!): Comment!
     updateComment(id: ID!, input: UpdateCommentInput!): Comment!
     deleteComment(id: ID!): DeletePayload!
+
+    "Crea o cambia la reacción del usuario autenticado en un comentario."
+    reactToComment(input: ReactToCommentInput!): Reaction!
+    "Quita la reacción del usuario autenticado en un comentario."
+    removeReaction(commentId: ID!): DeletePayload!
+    "Elimina una reacción por id: su autor o un SUPERADMIN."
+    deleteReaction(id: ID!): DeletePayload!
+
+    "Crea un estudiante con sus notas (REST: POST /student)."
+    createStudent(input: CreateStudentInput!): Student!
+    "Actualiza un estudiante; las notas se combinan por asignatura (REST: PATCH /student/:id)."
+    updateStudent(id: ID!, input: UpdateStudentInput!): Student!
+    "Solo SUPERADMIN (REST: DELETE /student/:id, rol admin)."
+    deleteStudent(id: ID!): DeletePayload!
+    "Solo SUPERADMIN. Borra todos los estudiantes y carga los iniciales (REST: GET /seed)."
+    seedStudents: SeedPayload!
   }
 `;

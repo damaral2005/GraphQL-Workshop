@@ -23,12 +23,17 @@ const config: CodegenConfig = {
           ProjectStatus: '../../database/entities#ProjectStatus',
           TaskStatus: '../../database/entities#TaskStatus',
           TaskPriority: '../../database/entities#TaskPriority',
+          Gender: '../../database/entities#Gender',
+          ReactionType: '../../database/entities#ReactionType',
         },
         mappers: {
           User: '../../database/entities#User as UserEntity',
           Project: '../../database/entities#Project as ProjectEntity',
           Task: '../../database/entities#Task as TaskEntity',
           Comment: '../../database/entities#Comment as CommentEntity',
+          Reaction: '../../database/entities#Reaction as ReactionEntity',
+          Student: '../../database/entities#Student as StudentEntity',
+          Grade: '../../database/entities#Grade as GradeEntity',
         },
         scalars: {
           DateTime: { input: 'Date', output: 'Date | string' },

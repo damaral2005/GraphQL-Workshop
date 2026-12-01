@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ValidationError } from '../errors';
-import { ProjectStatus, Role, TaskPriority, TaskStatus } from '../database/entities';
+import { Gender, ProjectStatus, ReactionType, Role, TaskPriority, TaskStatus } from '../database/entities';
 
 /**
  * Esquemas de validación de entrada (zod). GraphQL valida tipos y
@@ -137,6 +137,73 @@ const commentContent = trimmed(1, 2000, 'El comentario');
 
 export const createCommentSchema = z.object({ taskId: uuidSchema, content: commentContent });
 export const updateCommentSchema = z.object({ content: commentContent });
+
+// ---------- Reacciones ----------
+
+export const reactToCommentSchema = z.object({ commentId: uuidSchema, type: z.enum(ReactionType) });
+
+// ---------- Estudiantes y notas (traducción de la API REST /student) ----------
+
+const subjectSchema = trimmed(1, 80, 'La asignatura');
+
+export const gradeInputSchema = z.object({
+  subject: subjectSchema,
+  grade: z.number().int('La nota debe ser un entero').min(0, 'La nota mínima es 0').max(5, 'La nota máxima es 5'),
+});
+
+/** No se permiten dos notas de la misma asignatura (sin distinguir mayúsculas) en la misma petición. */
+const gradesSchema = z
+  .array(gradeInputSchema)
+  .max(50, 'Máximo 50 notas')
+  .refine(
+    (grades) => new Set(grades.map((g) => g.subject.toLowerCase())).size === grades.length,
+    'No repitas asignaturas en las notas',
+  );
+
+const favoriteSubjectsSchema = z
+  .array(subjectSchema)
+  .max(20, 'Máximo 20 asignaturas favoritas')
+  .transform((subjects) => [...new Set(subjects)]);
+
+const ageSchema = z.number().int('La edad debe ser un entero').min(1, 'La edad debe ser positiva').max(120, 'Edad inválida');
+
+const nicknameSchema = z
+  .string()
+  .trim()
+  .min(2, 'El apodo debe tener al menos 2 caracteres')
+  .max(100, 'El apodo debe tener como máximo 100 caracteres');
+
+export const createStudentSchema = z.object({
+  name: trimmed(2, 100, 'El nombre'),
+  age: ageSchema,
+  email: emailSchema,
+  isActive: z.boolean().nullish().transform((v) => v ?? true),
+  gender: z.enum(Gender),
+  favoriteSubjects: favoriteSubjectsSchema.nullish().transform((v) => v ?? []),
+  nickname: nicknameSchema.nullish(),
+  grades: gradesSchema.nullish().transform((v) => v ?? []),
+});
+
+export const updateStudentSchema = z
+  .object({
+    name: notNull(trimmed(2, 100, 'El nombre')),
+    age: notNull(ageSchema),
+    email: notNull(emailSchema),
+    isActive: notNull(z.boolean()),
+    gender: notNull(z.enum(Gender)),
+    favoriteSubjects: notNull(favoriteSubjectsSchema),
+    nickname: notNull(nicknameSchema),
+    grades: notNull(gradesSchema),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Debes enviar al menos un campo para actualizar');
+
+export const studentFilterSchema = z
+  .object({
+    search: z.string().trim().max(100).nullish(),
+    isActive: z.boolean().nullish(),
+    gender: z.enum(Gender).nullish(),
+  })
+  .nullish();
 
 // ---------- Utilidades ----------
 

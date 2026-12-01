@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { DataSource, type DataSourceOptions } from 'typeorm';
 import { env } from '../config/env';
-import { Comment, Project, Task, User } from './entities';
+import { Comment, Grade, Project, Reaction, Student, Task, User } from './entities';
 
 /**
  * Construye las opciones de conexión. Si existe DATABASE_URL (proveedores en
@@ -22,7 +22,7 @@ export function buildDataSourceOptions(overrides: Partial<DataSourceOptions> = {
     type: 'postgres',
     ...connection,
     ssl: env.DB_SSL ? { rejectUnauthorized: false } : false,
-    entities: [User, Project, Task, Comment],
+    entities: [User, Project, Task, Comment, Reaction, Student, Grade],
     // El esquema se sincroniza a partir de las entidades (ver README: limitaciones).
     synchronize: true,
     logging: false,
