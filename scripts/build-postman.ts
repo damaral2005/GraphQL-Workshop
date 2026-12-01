@@ -265,19 +265,29 @@ function buildItem(step: Step) {
   };
 }
 
+/** URL pública del despliegue en AWS (CloudFront → EC2) y URL local de desarrollo. */
+const CLOUD_URL = 'https://d1bvoxqizdf9fc.cloudfront.net';
+const LOCAL_URL = 'http://localhost:4000';
+
 const collection = {
   info: {
     name: 'GraphQL Workshop — Usuarios, Proyectos, Tareas y Comentarios',
     description:
       'Colección generada desde operations/operations.graphql (npm run postman). Ejecutar en orden con el Collection Runner. ' +
-      'Cambie `baseUrl` para apuntar al despliegue en la nube. Requiere `npm run seed` para el usuario demo Luis.',
+      `Por defecto apunta al despliegue en AWS (${CLOUD_URL}); para probar en local cambie \`baseUrl\` a ` +
+      `${LOCAL_URL} y \`adminPassword\` a Admin123*. Antes de ejecutar, complete \`adminPassword\` con la ` +
+      'contraseña del SUPERADMIN del entorno. En local requiere `npm run seed` para el usuario demo Luis.',
     schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
   },
   item: Object.entries(steps).map(([folder, items]) => ({ name: folder, item: items.map(buildItem) })),
   variable: [
-    { key: 'baseUrl', value: 'http://localhost:4000' },
+    { key: 'baseUrl', value: CLOUD_URL, description: `Despliegue en AWS (HTTPS). En local: ${LOCAL_URL}` },
     { key: 'adminEmail', value: 'admin@workshop.dev' },
-    { key: 'adminPassword', value: 'Admin123*' },
+    {
+      key: 'adminPassword',
+      value: '',
+      description: 'Contraseña del SUPERADMIN: la del despliegue en la nube se entrega aparte; en local es Admin123*',
+    },
     ...['adminToken', 'token', 'luisToken', 'luisId', 'myUserId', 'userId', 'projectId', 'taskId', 'commentId'].map(
       (key) => ({ key, value: '' }),
     ),

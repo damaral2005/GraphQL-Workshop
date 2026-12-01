@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "GraphQL Workshop — Usuarios, Proyectos, Tareas y Comentarios",
-    "description": "Colección generada desde operations/operations.graphql (npm run postman). Ejecutar en orden con el Collection Runner. Cambie `baseUrl` para apuntar al despliegue en la nube. Requiere `npm run seed` para el usuario demo Luis.",
+    "description": "Colección generada desde operations/operations.graphql (npm run postman). Ejecutar en orden con el Collection Runner. Por defecto apunta al despliegue en AWS (https://d1bvoxqizdf9fc.cloudfront.net); para probar en local cambie `baseUrl` a http://localhost:4000 y `adminPassword` a Admin123*. Antes de ejecutar, complete `adminPassword` con la contraseña del SUPERADMIN del entorno. En local requiere `npm run seed` para el usuario demo Luis.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -1718,7 +1718,8 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:4000"
+      "value": "https://d1bvoxqizdf9fc.cloudfront.net",
+      "description": "Despliegue en AWS (HTTPS). En local: http://localhost:4000"
     },
     {
       "key": "adminEmail",
@@ -1726,7 +1727,8 @@
     },
     {
       "key": "adminPassword",
-      "value": "Admin123*"
+      "value": "",
+      "description": "Contraseña del SUPERADMIN: la del despliegue en la nube se entrega aparte; en local es Admin123*"
     },
     {
       "key": "adminToken",

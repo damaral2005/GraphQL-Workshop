@@ -299,8 +299,9 @@ Además de la validación de tipos de GraphQL, cada input se valida con **zod** 
 ### Colección de Postman
 
 1. Importe [`postman/GraphQL-Workshop.postman_collection.json`](postman/GraphQL-Workshop.postman_collection.json).
-2. Ajuste la variable de colección `baseUrl` (local `http://localhost:4000` o la URL de la nube) y, si cambió el SUPERADMIN, `adminEmail` / `adminPassword`.
-3. Asegúrese de tener los datos de demostración (`npm run seed` o `SEED_DEMO_DATA=true`).
+2. La variable de colección `baseUrl` ya apunta al despliegue en AWS (`https://d1bvoxqizdf9fc.cloudfront.net`). Complete `adminPassword` con la contraseña del SUPERADMIN de ese despliegue (se entrega aparte).
+   - Para probar en local: `baseUrl` = `http://localhost:4000` y `adminPassword` = `Admin123*` (o su `SEED_ADMIN_PASSWORD`).
+3. En local, asegúrese de tener los datos de demostración (`npm run seed` o `SEED_DEMO_DATA=true`); en la nube ya están cargados.
 4. Ejecute la colección completa con **Run collection**: los scripts guardan tokens e ids automáticamente.
 
 Carpetas: *Autenticación* → *Usuarios* → *Proyectos* → *Tareas* → *Comentarios* → *Manejo de errores y autorización* → *Limpieza* (35 requests, cada uno con pruebas).
@@ -334,7 +335,7 @@ Cliente ──HTTPS──▶ Amazon CloudFront ──HTTP (solo IPs de CloudFron
 | Datos | `SEED_DEMO_DATA=true`: existen los usuarios demo `ana@workshop.dev` y `luis@workshop.dev` (`Demo1234*`) |
 | Automatización | [`deploy/ec2-user-data.sh`](deploy/ec2-user-data.sh): instala Docker, clona este repositorio, construye la imagen y arranca los contenedores |
 
-Para probarla con Postman, cambie la variable de colección `baseUrl` a `https://d1bvoxqizdf9fc.cloudfront.net` y `adminPassword` a la contraseña del SUPERADMIN entregada. La colección completa (35 requests) fue ejecutada por HTTPS contra este despliegue sin fallos.
+La colección de Postman ya trae `baseUrl` = `https://d1bvoxqizdf9fc.cloudfront.net`; solo falta completar `adminPassword` con la contraseña del SUPERADMIN entregada. La colección completa (35 requests) fue ejecutada por HTTPS contra este despliegue sin fallos.
 
 > El origen de CloudFront es el nombre DNS público de la instancia: si la instancia se detiene y vuelve a iniciar, ese nombre cambia y hay que actualizar el origen de la distribución.
 
