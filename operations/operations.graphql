@@ -52,6 +52,23 @@ fragment TaskSummary on Task {
   }
 }
 
+fragment ReactionFields on Reaction {
+  id
+  type
+  createdAt
+  user {
+    ...UserBasic
+  }
+}
+
+fragment ReactionStats on Comment {
+  myReaction
+  reactionSummary {
+    type
+    count
+  }
+}
+
 fragment CommentDetail on Comment {
   id
   content
@@ -60,6 +77,34 @@ fragment CommentDetail on Comment {
   author {
     ...UserBasic
   }
+  ...ReactionStats
+}
+
+fragment GradeFields on Grade {
+  id
+  subject
+  grade
+}
+
+fragment StudentSummary on Student {
+  id
+  name
+  nickname
+  age
+  email
+  isActive
+  gender
+  average
+}
+
+fragment StudentDetail on Student {
+  ...StudentSummary
+  favoriteSubjects
+  grades {
+    ...GradeFields
+  }
+  createdAt
+  updatedAt
 }
 
 fragment TaskDetail on Task {
@@ -256,5 +301,81 @@ mutation UpdateComment($id: ID!, $input: UpdateCommentInput!) {
 mutation DeleteComment($id: ID!) {
   deleteComment(id: $id) {
     ...DeleteResult
+  }
+}
+
+# ----------------------------- REACCIONES ----------------------------
+
+query Reactions($commentId: ID!, $type: ReactionType) {
+  reactions(commentId: $commentId, type: $type) {
+    ...ReactionFields
+  }
+}
+
+# Crea la reacción o cambia su tipo si el usuario ya había reaccionado.
+mutation ReactToComment($input: ReactToCommentInput!) {
+  reactToComment(input: $input) {
+    ...ReactionFields
+    comment {
+      id
+      ...ReactionStats
+    }
+  }
+}
+
+mutation RemoveReaction($commentId: ID!) {
+  removeReaction(commentId: $commentId) {
+    ...DeleteResult
+  }
+}
+
+mutation DeleteReaction($id: ID!) {
+  deleteReaction(id: $id) {
+    ...DeleteResult
+  }
+}
+
+# ------------- ESTUDIANTES (traducción de la API REST /student) -------------
+
+# REST: GET /student?limit=10&skip=0
+query Students($filter: StudentFilter, $pagination: PaginationInput) {
+  students(filter: $filter, pagination: $pagination) {
+    ...StudentSummary
+  }
+}
+
+# REST: GET /student/:term  (id, nombre o apodo)
+query Student($term: String!) {
+  student(term: $term) {
+    ...StudentDetail
+  }
+}
+
+# REST: POST /student
+mutation CreateStudent($input: CreateStudentInput!) {
+  createStudent(input: $input) {
+    ...StudentDetail
+  }
+}
+
+# REST: PATCH /student/:id  (las notas se combinan por asignatura)
+mutation UpdateStudent($id: ID!, $input: UpdateStudentInput!) {
+  updateStudent(id: $id, input: $input) {
+    ...StudentDetail
+  }
+}
+
+# REST: DELETE /student/:id
+mutation DeleteStudent($id: ID!) {
+  deleteStudent(id: $id) {
+    ...DeleteResult
+  }
+}
+
+# REST: GET /seed
+mutation SeedStudents {
+  seedStudents {
+    message
+    studentsCreated
   }
 }

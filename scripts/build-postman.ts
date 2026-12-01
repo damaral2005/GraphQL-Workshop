@@ -165,9 +165,115 @@ const steps: Record<string, Step[]> = {
       variables: { id: '{{commentId}}', input: { content: 'Avance: 50%' } },
       auth: 'luisToken',
     },
+  ],
+  '6. Reacciones': [
+    {
+      name: 'Reaccionar a comentario (dueño)',
+      operation: 'ReactToComment',
+      variables: { input: { commentId: '{{commentId}}', type: 'LIKE' } },
+      auth: 'token',
+      save: [['reactionId', 'reactToComment.id']],
+      description: 'Crea la reacción del usuario autenticado; si ya existía, cambia su tipo.',
+    },
+    {
+      name: 'Cambiar reacción (dueño)',
+      operation: 'ReactToComment',
+      variables: { input: { commentId: '{{commentId}}', type: 'LOVE' } },
+      auth: 'token',
+    },
+    {
+      name: 'Reaccionar (Luis, asignado)',
+      operation: 'ReactToComment',
+      variables: { input: { commentId: '{{commentId}}', type: 'LAUGH' } },
+      auth: 'luisToken',
+    },
+    { name: 'Listar reacciones', operation: 'Reactions', variables: { commentId: '{{commentId}}' }, auth: 'token' },
+    {
+      name: 'Filtrar reacciones por tipo',
+      operation: 'Reactions',
+      variables: { commentId: '{{commentId}}', type: 'LOVE' },
+      auth: 'token',
+    },
+    { name: 'Quitar mi reacción (Luis)', operation: 'RemoveReaction', variables: { commentId: '{{commentId}}' }, auth: 'luisToken' },
+    {
+      name: 'Eliminar reacción por id (SUPERADMIN)',
+      operation: 'DeleteReaction',
+      variables: { id: '{{reactionId}}' },
+      auth: 'adminToken',
+    },
     { name: 'Eliminar comentario', operation: 'DeleteComment', variables: { id: '{{commentId}}' }, auth: 'luisToken' },
   ],
-  '6. Manejo de errores y autorización': [
+  '7. Estudiantes (traducción de la API REST /student)': [
+    {
+      name: 'Seed de estudiantes (REST: GET /seed) — SUPERADMIN',
+      operation: 'SeedStudents',
+      auth: 'adminToken',
+      description: 'Borra todos los estudiantes y carga los 40 del seed de la API REST del curso.',
+    },
+    {
+      name: 'Listar estudiantes (REST: GET /student?limit&skip)',
+      operation: 'Students',
+      variables: { pagination: { limit: 10, offset: 0 } },
+      auth: 'token',
+    },
+    {
+      name: 'Filtrar estudiantes activos de género OTHER',
+      operation: 'Students',
+      variables: { filter: { isActive: true, gender: 'OTHER' } },
+      auth: 'token',
+    },
+    {
+      name: 'Buscar por apodo (REST: GET /student/:term)',
+      operation: 'Student',
+      variables: { term: 'gus21' },
+      auth: 'token',
+    },
+    { name: 'Buscar por nombre', operation: 'Student', variables: { term: 'Juan Pablo' }, auth: 'token' },
+    {
+      name: 'Crear estudiante (REST: POST /student)',
+      operation: 'CreateStudent',
+      variables: {
+        input: {
+          name: 'Estudiante Postman',
+          age: 20,
+          email: 'student-{{$timestamp}}@workshop.dev',
+          gender: 'FEMALE',
+          nickname: 'postman{{$timestamp}}',
+          favoriteSubjects: ['Math', 'Programming'],
+          grades: [
+            { subject: 'Math', grade: 4 },
+            { subject: 'Programming', grade: 5 },
+          ],
+        },
+      },
+      auth: 'token',
+      save: [['studentId', 'createStudent.id']],
+    },
+    { name: 'Buscar por id', operation: 'Student', variables: { term: '{{studentId}}' }, auth: 'token' },
+    {
+      name: 'Actualizar y combinar notas (REST: PATCH /student/:id)',
+      operation: 'UpdateStudent',
+      variables: {
+        id: '{{studentId}}',
+        input: {
+          age: 21,
+          grades: [
+            { subject: 'Math', grade: 5 },
+            { subject: 'History', grade: 3 },
+          ],
+        },
+      },
+      auth: 'token',
+      description: 'Math cambia de nota, History se agrega y Programming se conserva.',
+    },
+    {
+      name: 'Eliminar estudiante (REST: DELETE /student/:id) — SUPERADMIN',
+      operation: 'DeleteStudent',
+      variables: { id: '{{studentId}}' },
+      auth: 'adminToken',
+    },
+  ],
+  '8. Manejo de errores y autorización': [
     { name: 'Sin token → UNAUTHENTICATED', operation: 'Me', auth: null, expectError: 'UNAUTHENTICATED' },
     {
       name: 'Credenciales inválidas → UNAUTHENTICATED',
@@ -210,8 +316,29 @@ const steps: Record<string, Step[]> = {
       auth: 'token',
       expectError: 'GRAPHQL_VALIDATION_FAILED',
     },
+    {
+      name: 'REGULAR elimina estudiante → FORBIDDEN',
+      operation: 'DeleteStudent',
+      variables: { id: '00000000-0000-4000-8000-000000000000' },
+      auth: 'token',
+      expectError: 'FORBIDDEN',
+    },
+    {
+      name: 'Nota fuera de rango → BAD_USER_INPUT',
+      operation: 'CreateStudent',
+      variables: { input: { name: 'Nota Mala', age: 20, email: 'nota@workshop.dev', gender: 'MALE', grades: [{ subject: 'Math', grade: 9 }] } },
+      auth: 'token',
+      expectError: 'BAD_USER_INPUT',
+    },
+    {
+      name: 'Estudiante inexistente → NOT_FOUND',
+      operation: 'Student',
+      variables: { term: 'no-existe-99' },
+      auth: 'token',
+      expectError: 'NOT_FOUND',
+    },
   ],
-  '7. Limpieza': [
+  '9. Limpieza': [
     { name: 'Eliminar tarea', operation: 'DeleteTask', variables: { id: '{{taskId}}' }, auth: 'token' },
     { name: 'Eliminar proyecto', operation: 'DeleteProject', variables: { id: '{{projectId}}' }, auth: 'token' },
   ],
@@ -288,7 +415,7 @@ const collection = {
       value: '',
       description: 'Contraseña del SUPERADMIN: la del despliegue en la nube se entrega aparte; en local es Admin123*',
     },
-    ...['adminToken', 'token', 'luisToken', 'luisId', 'myUserId', 'userId', 'projectId', 'taskId', 'commentId'].map(
+    ...['adminToken', 'token', 'luisToken', 'luisId', 'myUserId', 'userId', 'projectId', 'taskId', 'commentId', 'reactionId', 'studentId'].map(
       (key) => ({ key, value: '' }),
     ),
   ],

@@ -923,7 +923,7 @@
             "body": {
               "mode": "graphql",
               "graphql": {
-                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment TaskSummary on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserBasic\n  }\n}\n\nfragment CommentDetail on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserBasic\n  }\n}\n\nfragment TaskDetail on Task {\n  ...TaskSummary\n  project {\n    id\n    name\n  }\n  comments {\n    ...CommentDetail\n  }\n}\n\nquery Task($id: ID!) {\n  task(id: $id) {\n    ...TaskDetail\n  }\n}",
+                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment TaskSummary on Task {\n  id\n  title\n  description\n  status\n  priority\n  dueDate\n  assignee {\n    ...UserBasic\n  }\n}\n\nfragment ReactionStats on Comment {\n  myReaction\n  reactionSummary {\n    type\n    count\n  }\n}\n\nfragment CommentDetail on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserBasic\n  }\n  ...ReactionStats\n}\n\nfragment TaskDetail on Task {\n  ...TaskSummary\n  project {\n    id\n    name\n  }\n  comments {\n    ...CommentDetail\n  }\n}\n\nquery Task($id: ID!) {\n  task(id: $id) {\n    ...TaskDetail\n  }\n}",
                 "variables": "{\n  \"id\": \"{{taskId}}\"\n}"
               }
             },
@@ -1122,7 +1122,7 @@
             "body": {
               "mode": "graphql",
               "graphql": {
-                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment CommentDetail on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserBasic\n  }\n}\n\nmutation CreateComment($input: CreateCommentInput!) {\n  createComment(input: $input) {\n    ...CommentDetail\n  }\n}",
+                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment ReactionStats on Comment {\n  myReaction\n  reactionSummary {\n    type\n    count\n  }\n}\n\nfragment CommentDetail on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserBasic\n  }\n  ...ReactionStats\n}\n\nmutation CreateComment($input: CreateCommentInput!) {\n  createComment(input: $input) {\n    ...CommentDetail\n  }\n}",
                 "variables": "{\n  \"input\": {\n    \"taskId\": \"{{taskId}}\",\n    \"content\": \"Ya empecé con esta tarea\"\n  }\n}"
               }
             },
@@ -1170,7 +1170,7 @@
             "body": {
               "mode": "graphql",
               "graphql": {
-                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment CommentDetail on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserBasic\n  }\n}\n\nquery Comments($taskId: ID!) {\n  comments(taskId: $taskId) {\n    ...CommentDetail\n  }\n}",
+                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment ReactionStats on Comment {\n  myReaction\n  reactionSummary {\n    type\n    count\n  }\n}\n\nfragment CommentDetail on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserBasic\n  }\n  ...ReactionStats\n}\n\nquery Comments($taskId: ID!) {\n  comments(taskId: $taskId) {\n    ...CommentDetail\n  }\n}",
                 "variables": "{\n  \"taskId\": \"{{taskId}}\"\n}"
               }
             },
@@ -1218,7 +1218,7 @@
             "body": {
               "mode": "graphql",
               "graphql": {
-                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment CommentDetail on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserBasic\n  }\n}\n\nmutation UpdateComment($id: ID!, $input: UpdateCommentInput!) {\n  updateComment(id: $id, input: $input) {\n    ...CommentDetail\n  }\n}",
+                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment ReactionStats on Comment {\n  myReaction\n  reactionSummary {\n    type\n    count\n  }\n}\n\nfragment CommentDetail on Comment {\n  id\n  content\n  createdAt\n  updatedAt\n  author {\n    ...UserBasic\n  }\n  ...ReactionStats\n}\n\nmutation UpdateComment($id: ID!, $input: UpdateCommentInput!) {\n  updateComment(id: $id, input: $input) {\n    ...CommentDetail\n  }\n}",
                 "variables": "{\n  \"id\": \"{{commentId}}\",\n  \"input\": {\n    \"content\": \"Avance: 50%\"\n  }\n}"
               }
             },
@@ -1232,6 +1232,349 @@
               ]
             },
             "description": "Operación `UpdateComment` de operations/operations.graphql."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Reacciones",
+      "item": [
+        {
+          "name": "Reaccionar a comentario (dueño)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});",
+                  "const reactionIdValue = 'reactToComment.id'.split('.').reduce((o, k) => (o ? o[k] : undefined), body.data);",
+                  "if (reactionIdValue) pm.collectionVariables.set('reactionId', reactionIdValue);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment ReactionFields on Reaction {\n  id\n  type\n  createdAt\n  user {\n    ...UserBasic\n  }\n}\n\nfragment ReactionStats on Comment {\n  myReaction\n  reactionSummary {\n    type\n    count\n  }\n}\n\nmutation ReactToComment($input: ReactToCommentInput!) {\n  reactToComment(input: $input) {\n    ...ReactionFields\n    comment {\n      id\n      ...ReactionStats\n    }\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"commentId\": \"{{commentId}}\",\n    \"type\": \"LIKE\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Crea la reacción del usuario autenticado; si ya existía, cambia su tipo."
+          }
+        },
+        {
+          "name": "Cambiar reacción (dueño)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment ReactionFields on Reaction {\n  id\n  type\n  createdAt\n  user {\n    ...UserBasic\n  }\n}\n\nfragment ReactionStats on Comment {\n  myReaction\n  reactionSummary {\n    type\n    count\n  }\n}\n\nmutation ReactToComment($input: ReactToCommentInput!) {\n  reactToComment(input: $input) {\n    ...ReactionFields\n    comment {\n      id\n      ...ReactionStats\n    }\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"commentId\": \"{{commentId}}\",\n    \"type\": \"LOVE\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `ReactToComment` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Reaccionar (Luis, asignado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{luisToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment ReactionFields on Reaction {\n  id\n  type\n  createdAt\n  user {\n    ...UserBasic\n  }\n}\n\nfragment ReactionStats on Comment {\n  myReaction\n  reactionSummary {\n    type\n    count\n  }\n}\n\nmutation ReactToComment($input: ReactToCommentInput!) {\n  reactToComment(input: $input) {\n    ...ReactionFields\n    comment {\n      id\n      ...ReactionStats\n    }\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"commentId\": \"{{commentId}}\",\n    \"type\": \"LAUGH\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `ReactToComment` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Listar reacciones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment ReactionFields on Reaction {\n  id\n  type\n  createdAt\n  user {\n    ...UserBasic\n  }\n}\n\nquery Reactions($commentId: ID!, $type: ReactionType) {\n  reactions(commentId: $commentId, type: $type) {\n    ...ReactionFields\n  }\n}",
+                "variables": "{\n  \"commentId\": \"{{commentId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `Reactions` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Filtrar reacciones por tipo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment UserBasic on User {\n  id\n  name\n  email\n  role\n}\n\nfragment ReactionFields on Reaction {\n  id\n  type\n  createdAt\n  user {\n    ...UserBasic\n  }\n}\n\nquery Reactions($commentId: ID!, $type: ReactionType) {\n  reactions(commentId: $commentId, type: $type) {\n    ...ReactionFields\n  }\n}",
+                "variables": "{\n  \"commentId\": \"{{commentId}}\",\n  \"type\": \"LOVE\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `Reactions` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Quitar mi reacción (Luis)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{luisToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment DeleteResult on DeletePayload {\n  id\n  success\n  message\n}\n\nmutation RemoveReaction($commentId: ID!) {\n  removeReaction(commentId: $commentId) {\n    ...DeleteResult\n  }\n}",
+                "variables": "{\n  \"commentId\": \"{{commentId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `RemoveReaction` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Eliminar reacción por id (SUPERADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment DeleteResult on DeletePayload {\n  id\n  success\n  message\n}\n\nmutation DeleteReaction($id: ID!) {\n  deleteReaction(id: $id) {\n    ...DeleteResult\n  }\n}",
+                "variables": "{\n  \"id\": \"{{reactionId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `DeleteReaction` de operations/operations.graphql."
           }
         },
         {
@@ -1285,7 +1628,446 @@
       ]
     },
     {
-      "name": "6. Manejo de errores y autorización",
+      "name": "7. Estudiantes (traducción de la API REST /student)",
+      "item": [
+        {
+          "name": "Seed de estudiantes (REST: GET /seed) — SUPERADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "mutation SeedStudents {\n  seedStudents {\n    message\n    studentsCreated\n  }\n}",
+                "variables": "{}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Borra todos los estudiantes y carga los 40 del seed de la API REST del curso."
+          }
+        },
+        {
+          "name": "Listar estudiantes (REST: GET /student?limit&skip)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment StudentSummary on Student {\n  id\n  name\n  nickname\n  age\n  email\n  isActive\n  gender\n  average\n}\n\nquery Students($filter: StudentFilter, $pagination: PaginationInput) {\n  students(filter: $filter, pagination: $pagination) {\n    ...StudentSummary\n  }\n}",
+                "variables": "{\n  \"pagination\": {\n    \"limit\": 10,\n    \"offset\": 0\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `Students` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Filtrar estudiantes activos de género OTHER",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment StudentSummary on Student {\n  id\n  name\n  nickname\n  age\n  email\n  isActive\n  gender\n  average\n}\n\nquery Students($filter: StudentFilter, $pagination: PaginationInput) {\n  students(filter: $filter, pagination: $pagination) {\n    ...StudentSummary\n  }\n}",
+                "variables": "{\n  \"filter\": {\n    \"isActive\": true,\n    \"gender\": \"OTHER\"\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `Students` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Buscar por apodo (REST: GET /student/:term)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment GradeFields on Grade {\n  id\n  subject\n  grade\n}\n\nfragment StudentSummary on Student {\n  id\n  name\n  nickname\n  age\n  email\n  isActive\n  gender\n  average\n}\n\nfragment StudentDetail on Student {\n  ...StudentSummary\n  favoriteSubjects\n  grades {\n    ...GradeFields\n  }\n  createdAt\n  updatedAt\n}\n\nquery Student($term: String!) {\n  student(term: $term) {\n    ...StudentDetail\n  }\n}",
+                "variables": "{\n  \"term\": \"gus21\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `Student` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Buscar por nombre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment GradeFields on Grade {\n  id\n  subject\n  grade\n}\n\nfragment StudentSummary on Student {\n  id\n  name\n  nickname\n  age\n  email\n  isActive\n  gender\n  average\n}\n\nfragment StudentDetail on Student {\n  ...StudentSummary\n  favoriteSubjects\n  grades {\n    ...GradeFields\n  }\n  createdAt\n  updatedAt\n}\n\nquery Student($term: String!) {\n  student(term: $term) {\n    ...StudentDetail\n  }\n}",
+                "variables": "{\n  \"term\": \"Juan Pablo\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `Student` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Crear estudiante (REST: POST /student)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});",
+                  "const studentIdValue = 'createStudent.id'.split('.').reduce((o, k) => (o ? o[k] : undefined), body.data);",
+                  "if (studentIdValue) pm.collectionVariables.set('studentId', studentIdValue);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment GradeFields on Grade {\n  id\n  subject\n  grade\n}\n\nfragment StudentSummary on Student {\n  id\n  name\n  nickname\n  age\n  email\n  isActive\n  gender\n  average\n}\n\nfragment StudentDetail on Student {\n  ...StudentSummary\n  favoriteSubjects\n  grades {\n    ...GradeFields\n  }\n  createdAt\n  updatedAt\n}\n\nmutation CreateStudent($input: CreateStudentInput!) {\n  createStudent(input: $input) {\n    ...StudentDetail\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"name\": \"Estudiante Postman\",\n    \"age\": 20,\n    \"email\": \"student-{{$timestamp}}@workshop.dev\",\n    \"gender\": \"FEMALE\",\n    \"nickname\": \"postman{{$timestamp}}\",\n    \"favoriteSubjects\": [\n      \"Math\",\n      \"Programming\"\n    ],\n    \"grades\": [\n      {\n        \"subject\": \"Math\",\n        \"grade\": 4\n      },\n      {\n        \"subject\": \"Programming\",\n        \"grade\": 5\n      }\n    ]\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `CreateStudent` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Buscar por id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment GradeFields on Grade {\n  id\n  subject\n  grade\n}\n\nfragment StudentSummary on Student {\n  id\n  name\n  nickname\n  age\n  email\n  isActive\n  gender\n  average\n}\n\nfragment StudentDetail on Student {\n  ...StudentSummary\n  favoriteSubjects\n  grades {\n    ...GradeFields\n  }\n  createdAt\n  updatedAt\n}\n\nquery Student($term: String!) {\n  student(term: $term) {\n    ...StudentDetail\n  }\n}",
+                "variables": "{\n  \"term\": \"{{studentId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `Student` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Actualizar y combinar notas (REST: PATCH /student/:id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment GradeFields on Grade {\n  id\n  subject\n  grade\n}\n\nfragment StudentSummary on Student {\n  id\n  name\n  nickname\n  age\n  email\n  isActive\n  gender\n  average\n}\n\nfragment StudentDetail on Student {\n  ...StudentSummary\n  favoriteSubjects\n  grades {\n    ...GradeFields\n  }\n  createdAt\n  updatedAt\n}\n\nmutation UpdateStudent($id: ID!, $input: UpdateStudentInput!) {\n  updateStudent(id: $id, input: $input) {\n    ...StudentDetail\n  }\n}",
+                "variables": "{\n  \"id\": \"{{studentId}}\",\n  \"input\": {\n    \"age\": 21,\n    \"grades\": [\n      {\n        \"subject\": \"Math\",\n        \"grade\": 5\n      },\n      {\n        \"subject\": \"History\",\n        \"grade\": 3\n      }\n    ]\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Math cambia de nota, History se agrega y Programming se conserva."
+          }
+        },
+        {
+          "name": "Eliminar estudiante (REST: DELETE /student/:id) — SUPERADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Respuesta sin errores', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body.errors)).to.be.undefined;",
+                  "  pm.expect(body.data).to.be.an(\"object\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment DeleteResult on DeletePayload {\n  id\n  success\n  message\n}\n\nmutation DeleteStudent($id: ID!) {\n  deleteStudent(id: $id) {\n    ...DeleteResult\n  }\n}",
+                "variables": "{\n  \"id\": \"{{studentId}}\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `DeleteStudent` de operations/operations.graphql."
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Manejo de errores y autorización",
       "item": [
         {
           "name": "Sin token → UNAUTHENTICATED",
@@ -1610,11 +2392,155 @@
             },
             "description": "Operación `consulta literal` de operations/operations.graphql."
           }
+        },
+        {
+          "name": "REGULAR elimina estudiante → FORBIDDEN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve error FORBIDDEN', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body)).to.be.an(\"array\").that.is.not.empty;",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment DeleteResult on DeletePayload {\n  id\n  success\n  message\n}\n\nmutation DeleteStudent($id: ID!) {\n  deleteStudent(id: $id) {\n    ...DeleteResult\n  }\n}",
+                "variables": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `DeleteStudent` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Nota fuera de rango → BAD_USER_INPUT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve error BAD_USER_INPUT', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body)).to.be.an(\"array\").that.is.not.empty;",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('BAD_USER_INPUT');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment GradeFields on Grade {\n  id\n  subject\n  grade\n}\n\nfragment StudentSummary on Student {\n  id\n  name\n  nickname\n  age\n  email\n  isActive\n  gender\n  average\n}\n\nfragment StudentDetail on Student {\n  ...StudentSummary\n  favoriteSubjects\n  grades {\n    ...GradeFields\n  }\n  createdAt\n  updatedAt\n}\n\nmutation CreateStudent($input: CreateStudentInput!) {\n  createStudent(input: $input) {\n    ...StudentDetail\n  }\n}",
+                "variables": "{\n  \"input\": {\n    \"name\": \"Nota Mala\",\n    \"age\": 20,\n    \"email\": \"nota@workshop.dev\",\n    \"gender\": \"MALE\",\n    \"grades\": [\n      {\n        \"subject\": \"Math\",\n        \"grade\": 9\n      }\n    ]\n  }\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `CreateStudent` de operations/operations.graphql."
+          }
+        },
+        {
+          "name": "Estudiante inexistente → NOT_FOUND",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve error NOT_FOUND', () => {",
+                  "  pm.expect(body.errors, JSON.stringify(body)).to.be.an(\"array\").that.is.not.empty;",
+                  "  pm.expect(body.errors[0].extensions.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "fragment GradeFields on Grade {\n  id\n  subject\n  grade\n}\n\nfragment StudentSummary on Student {\n  id\n  name\n  nickname\n  age\n  email\n  isActive\n  gender\n  average\n}\n\nfragment StudentDetail on Student {\n  ...StudentSummary\n  favoriteSubjects\n  grades {\n    ...GradeFields\n  }\n  createdAt\n  updatedAt\n}\n\nquery Student($term: String!) {\n  student(term: $term) {\n    ...StudentDetail\n  }\n}",
+                "variables": "{\n  \"term\": \"no-existe-99\"\n}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/graphql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "description": "Operación `Student` de operations/operations.graphql."
+          }
         }
       ]
     },
     {
-      "name": "7. Limpieza",
+      "name": "9. Limpieza",
       "item": [
         {
           "name": "Eliminar tarea",
@@ -1764,6 +2690,14 @@
     },
     {
       "key": "commentId",
+      "value": ""
+    },
+    {
+      "key": "reactionId",
+      "value": ""
+    },
+    {
+      "key": "studentId",
       "value": ""
     }
   ]
